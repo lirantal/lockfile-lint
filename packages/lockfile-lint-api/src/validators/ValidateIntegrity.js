@@ -4,7 +4,11 @@ const YARN_BERRY_STRICT_ERROR =
   '--validate-integrity-strict does not support Yarn Berry lockfiles (which use "checksum" instead of "integrity").'
 
 function isSha512 (packageMetadata) {
-  return packageMetadata.integrity.split('-')[0] === 'sha512'
+  // an SRI value may hold several whitespace-separated hashes, e.g. "sha1-... sha512-..."
+  return packageMetadata.integrity
+    .trim()
+    .split(/\s+/)
+    .some(value => value.split('-')[0] === 'sha512')
 }
 
 const {isIntegrityExempt, hasStrictIntegrity} = require('../common/IntegrityPolicy')
