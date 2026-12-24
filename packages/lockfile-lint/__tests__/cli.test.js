@@ -85,6 +85,31 @@ describe('CLI tests', () => {
     })
   })
 
+  test.each([
+    ['a file that does not exist', '__tests__/fixtures/yarn-only-htp.lock'],
+    ['a glob without matches', '__tests__/fixtures/nothing-here/**/yarn.lock']
+  ])('Linting %s should display an error message and use exit code 1', (_, lockfilePath, done) => {
+    const process = childProcess.spawn('node', [
+      cliExecPath,
+      '--type',
+      'yarn',
+      '--path',
+      lockfilePath,
+      '--validate-https'
+    ])
+
+    let output = ''
+    process.stderr.on('data', chunk => {
+      output += chunk
+    })
+
+    process.on('close', exitCode => {
+      expect(output).toContain(`Error: no lockfile found for path: ${lockfilePath}`)
+      expect(exitCode).toBe(1)
+      done()
+    })
+  })
+
   test('Linting a file that has wrong host should return exit code 1', done => {
     const process = childProcess.spawn('node', [
       cliExecPath,
