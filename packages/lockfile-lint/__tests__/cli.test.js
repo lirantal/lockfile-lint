@@ -87,7 +87,8 @@ describe('CLI tests', () => {
 
   test.each([
     ['a file that does not exist', '__tests__/fixtures/yarn-only-htp.lock'],
-    ['a glob without matches', '__tests__/fixtures/nothing-here/**/yarn.lock']
+    ['a glob without matches', '__tests__/fixtures/nothing-here/**/yarn.lock'],
+    ['an empty path', '']
   ])('Linting %s should display an error message and use exit code 1', (_, lockfilePath, done) => {
     const process = childProcess.spawn('node', [
       cliExecPath,
