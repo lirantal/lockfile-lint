@@ -52,8 +52,15 @@ async function run () {
   ])
 
   let lockfilesList = []
-  if (config.path) {
-    lockfilesList = globSync(config.path)
+  // there is no path with --help and --version
+  if (config.path !== undefined) {
+    lockfilesList = config.path ? globSync(config.path) : []
+
+    if (lockfilesList.length === 0) {
+      warn('ABORTING lockfile lint process because there is nothing to check')
+      error(`Error: no lockfile found for path: ${config.path}`)
+      process.exit(1)
+    }
   }
 
   for (const lockfilePath of lockfilesList) {
