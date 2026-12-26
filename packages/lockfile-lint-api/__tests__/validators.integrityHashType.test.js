@@ -51,6 +51,18 @@ describe('Validator: Integrity', () => {
     expect(validator.validateSingle('wrappy@1.0.2')).toEqual(false)
   })
 
+  it('validator should fail a multi-hash integrity value with a bare sha512 token', () => {
+    const mockedPackages = {
+      'wrappy@1.0.2': {
+        integrity: 'sha1-tSQ9jz7BqjXxNkYFvA0QNuMKtp8= sha512'
+      }
+    }
+
+    const validator = new ValidateIntegrity({packages: mockedPackages})
+    expect(validator.validate().type).toEqual('error')
+    expect(validator.validateSingle('wrappy@1.0.2')).toEqual(false)
+  })
+
   it('validator should fail if not allowed hash type is used for a resource', () => {
     const mockedPackages = {
       'bolt11@1.4.1-3e38a8b13f29678e59705efec18f590e50272676': {

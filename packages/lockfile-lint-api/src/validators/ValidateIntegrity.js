@@ -8,7 +8,7 @@ function isSha512 (packageMetadata) {
   return packageMetadata.integrity
     .trim()
     .split(/\s+/)
-    .some(value => value.split('-')[0] === 'sha512')
+    .some(value => value.startsWith('sha512-'))
 }
 
 const {isIntegrityExempt, hasStrictIntegrity} = require('../common/IntegrityPolicy')
