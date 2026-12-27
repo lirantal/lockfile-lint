@@ -1,5 +1,11 @@
 # Change Log
 
+## 5.10.3
+
+### Patch Changes
+
+- [#251](https://github.com/lirantal/lockfile-lint/pull/251) [`ed9a0fb66f5469ba53112db9166b30d7941a778d`](https://github.com/lirantal/lockfile-lint/commit/ed9a0fb66f5469ba53112db9166b30d7941a778d) Thanks [@ZweeTy23](https://github.com/ZweeTy23)! - Accept multi-hash SRI integrity values (e.g. `sha1-... sha512-...`) that contain a sha512 hash in `--validate-integrity`, matching `--validate-integrity-strict`.
+
 ## 5.10.2
 
 ### Patch Changes
