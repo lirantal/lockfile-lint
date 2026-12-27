@@ -1,5 +1,11 @@
 # Change Log
 
+## 5.1.2
+
+### Patch Changes
+
+- [#252](https://github.com/lirantal/lockfile-lint/pull/252) [`8356a83b8e0d9b9fa578d2922ee9d4637bdde1d1`](https://github.com/lirantal/lockfile-lint/commit/8356a83b8e0d9b9fa578d2922ee9d4637bdde1d1) Thanks [@Bungic](https://github.com/Bungic)! - fix: exit with an error when `--path` matches no lockfile
+
 ## 5.1.1
 
 ### Patch Changes
