@@ -35,6 +35,7 @@ async function run () {
     debug(`parsed the following options: ${JSON.stringify(config)}`)
   } catch (errorPayload) {
     debug(`error loading options from CLI arguments/files: ${errorPayload}`)
+    console.error(errorPayload.message)
     process.exit(1)
   }
 

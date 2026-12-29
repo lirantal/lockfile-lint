@@ -184,6 +184,8 @@ Configuration files are searched for only in the current working directory; pare
 
 The options accepted in the configuration file are the same as the options above in camelcase (e.g. "path", "allowedHosts").
 
+When upgrading from a release that used Cosmiconfig, inline any settings loaded via `$import` into your lockfile-lint configuration. Move settings supplied through a top-level `cosmiconfig` key or `.config/config.*` into one of the locations listed above. The CLI exits with an error when its configuration contains `$import`.
+
 # References
 
 - [This package aliasing article](https://snyk.io/blog/exploring-extensions-of-dependency-confusion-attacks-via-npm-package-aliasing/) explains the rational for error reporting on package aliases in lockfiles.
