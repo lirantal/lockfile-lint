@@ -114,7 +114,14 @@ ms@2.1.3:
       expect(Object.keys(packages)).toEqual(['aaa-local@file:../aaa-local'])
     })
 
-    it.each(['aaa@1.0.0', '"aaa@http://example.com/aaa.tgz"'])(
+    // Yarn v1 does write "resolved" for archives, so one without it is not a directory.
+    it.each([
+      'aaa@1.0.0',
+      '"aaa@http://example.com/aaa.tgz"',
+      '"aaa@file:../aaa.tgz"',
+      'aaa@../aaa.tar.gz',
+      '"aaa@file:../aaa", "aaa@file:../aaa.TGZ"'
+    ])(
       'still rejects a lockfile whose first entry is %s without a resolved field',
       key => {
         expect(() => parse(`${key}:\n  version "1.0.0"\n${registryEntry}`)).toThrowError(
