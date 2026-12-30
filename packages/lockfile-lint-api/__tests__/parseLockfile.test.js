@@ -2,6 +2,7 @@
 'use strict'
 
 const ParseLockfile = require('../src/ParseLockfile')
+const {ParsingError} = require('../src/common/ParsingError')
 
 describe('ParseLockfile', () => {
   it('instantiating a parser correctly works', () => {
@@ -65,6 +66,27 @@ describe('ParseLockfile', () => {
       parser.parseSync()
     }).toThrowError(
       'Unable to find relevant lockfile parser for type "meow", the currently available options are npm,yarn.'
+    )
+  })
+
+  it('parses text with an explicit lockfile type and no file path', () => {
+    const parser = new ParseLockfile({lockfileText: '{}', lockfileType: 'npm'})
+    expect(parser.parseSync()).toEqual({type: 'success', object: {}})
+  })
+
+  it('reports an unsupported lockfile type for text without a path', () => {
+    const parser = new ParseLockfile({lockfileText: '{}', lockfileType: 'meow'})
+    expect(() => parser.parseSync()).toThrowError(ParsingError)
+    expect(() => parser.parseSync()).toThrowError(
+      'Unable to find relevant lockfile parser for type "meow", the currently available options are npm,yarn.'
+    )
+  })
+
+  it('reports that text without a path requires a lockfile type', () => {
+    const parser = new ParseLockfile({lockfileText: '{}'})
+    expect(() => parser.parseSync()).toThrowError(ParsingError)
+    expect(() => parser.parseSync()).toThrowError(
+      'Unable to find relevant lockfile parser for lockfile text, provide the lockfileType option (npm,yarn).'
     )
   })
 

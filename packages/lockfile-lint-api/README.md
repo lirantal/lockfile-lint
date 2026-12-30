@@ -30,6 +30,15 @@ npm install --save lockfile-lint-api
 
 `lockfile-lint-api` exposes a set of validator APIs that can be used for programmatic use-cases, such as being employed by other tools and programs if needed.
 
+To parse lockfile contents already in memory, pass `lockfileText` and specify
+the package manager as `lockfileType` (`npm` or `yarn`). Without a file path,
+the parser cannot infer the lockfile type.
+
+```js
+const {ParseLockfile} = require('lockfile-lint-api')
+const result = new ParseLockfile({lockfileText: '{}', lockfileType: 'npm'}).parseSync()
+```
+
 ## Validators
 
 `ValidateIntegrity.validate({integrityStrict: true})` requires a complete

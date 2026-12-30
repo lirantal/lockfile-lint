@@ -13,6 +13,7 @@ const {
   NO_OPTIONS,
   NO_LOCKFILE,
   NO_PARSER_FOR_PATH,
+  NO_PARSER_FOR_TEXT,
   NO_PARSER_FOR_TYPE,
   READ_FAILED,
   PARSE_NPMLOCKFILE_FAILED,
@@ -83,8 +84,8 @@ class ParseLockfile {
    * @param {object} options
    * @param {string} [options.lockfilePath] - path to the lockfile
    * @param {string} [options.lockfileText] - utf-8 string content of the lockfile
-   * @param {string} options.lockfileType - the package manager type
-   * for lockfile
+   * @param {string} [options.lockfileType] - the package manager type; required
+   * when providing lockfile text without a file path
    */
   constructor (options) {
     if (!options || typeof options !== 'object') {
@@ -117,6 +118,9 @@ class ParseLockfile {
     if (!lockfileParser) {
       if (this.isLockfileTypeGiven()) {
         throw new ParsingError(NO_PARSER_FOR_TYPE, this.options.lockfileType)
+      }
+      if (!this.options.lockfilePath) {
+        throw new ParsingError(NO_PARSER_FOR_TEXT)
       }
       throw new ParsingError(NO_PARSER_FOR_PATH, this.options.lockfilePath)
     }
@@ -158,6 +162,10 @@ class ParseLockfile {
   }
 
   resolvePkgMgrByFilename () {
+    if (!this.options.lockfilePath) {
+      return undefined
+    }
+
     const lockfileResolverByFilename = {
       'package-lock.json': this.parseNpmLockfile,
       'npm-shrinkwrap.json': this.parseNpmLockfile,
