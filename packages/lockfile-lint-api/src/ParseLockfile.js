@@ -22,6 +22,9 @@ const {
 // Match Yarn Berry's locator boundary and retain the entire reference.
 const YARN_BERRY_LOCATOR = /^(?:@[^/]+\/[^@/]+|[^@/]+)@(.+)$/
 
+// Yarn v1 writes no "resolved" field for local directories: file:, link: or a path.
+const YARN_V1_LOCAL_DIRECTORY = /^@?[^@]+@(?:file:|link:|\.{0,2}\/)/
+
 function isBundled (metadata) {
   return metadata.inBundle === true || metadata.bundled === true
 }
@@ -45,7 +48,9 @@ function checkSampleContent (lockfile, isYarnBerry) {
     sampleValue &&
     typeof sampleValue === 'object' &&
     Object.hasOwn(sampleValue, 'version') &&
-    (Object.hasOwn(sampleValue, 'resolved') || Object.hasOwn(sampleValue, 'resolution'))
+    (Object.hasOwn(sampleValue, 'resolved') ||
+      Object.hasOwn(sampleValue, 'resolution') ||
+      (!isYarnBerry && YARN_V1_LOCAL_DIRECTORY.test(sampleKey)))
   )
 }
 /**
