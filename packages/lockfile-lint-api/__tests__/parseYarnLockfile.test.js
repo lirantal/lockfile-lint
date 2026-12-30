@@ -123,6 +123,12 @@ ms@2.1.3:
       }
     )
 
+    it('still rejects a first entry that shares a local and a non-local selector', () => {
+      expect(() => parse('"aaa@file:../aaa", ms@2.1.3:\n  version "2.1.3"\n')).toThrowError(
+        'Unable to parse yarn lockfile'
+      )
+    })
+
     it('still validates the entries that follow', () => {
       const packages = parse(
         `"aaa-local@file:../aaa-local":\n  version "1.0.0"\n${registryEntry.replace('https:', 'http:')}`

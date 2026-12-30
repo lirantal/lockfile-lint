@@ -50,7 +50,11 @@ function checkSampleContent (lockfile, isYarnBerry) {
     Object.hasOwn(sampleValue, 'version') &&
     (Object.hasOwn(sampleValue, 'resolved') ||
       Object.hasOwn(sampleValue, 'resolution') ||
-      (!isYarnBerry && YARN_V1_LOCAL_DIRECTORY.test(sampleKey)))
+      (!isYarnBerry &&
+        // "a, b:" becomes one key per selector sharing a value: all of them must be local.
+        Object.entries(lockfile).every(
+          ([key, value]) => value !== sampleValue || YARN_V1_LOCAL_DIRECTORY.test(key)
+        )))
   )
 }
 /**
