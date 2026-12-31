@@ -1,5 +1,6 @@
 'use strict'
 
+const hasExplicitSource = require('../common/hasExplicitSource')
 module.exports = class ValidateUrl {
   constructor ({packages} = {}) {
     if (typeof packages !== 'object') {
@@ -20,7 +21,7 @@ module.exports = class ValidateUrl {
     }
 
     for (const [packageName, packageMetadata] of Object.entries(this.packages)) {
-      if (!('resolved' in packageMetadata)) {
+      if (!hasExplicitSource(packageMetadata, validationResult)) {
         continue
       }
 
@@ -50,7 +51,7 @@ module.exports = class ValidateUrl {
     // eslint-disable-next-line security/detect-object-injection
     const packageMetadata = this.packages[packageName]
     if (!('resolved' in packageMetadata)) {
-      return true
+      return packageMetadata.implicitRegistry !== true
     }
 
     const resolvedUrl = packageMetadata.resolved

@@ -1,5 +1,6 @@
 'use strict'
 
+const hasExplicitSource = require('../common/hasExplicitSource')
 const HTTPS_PROTOCOL = 'https:'
 
 module.exports = class ValidateHttps {
@@ -18,7 +19,7 @@ module.exports = class ValidateHttps {
     }
 
     for (const [packageName, packageMetadata] of Object.entries(this.packages)) {
-      if (!('resolved' in packageMetadata)) {
+      if (!hasExplicitSource(packageMetadata, validationResult)) {
         continue
       }
 

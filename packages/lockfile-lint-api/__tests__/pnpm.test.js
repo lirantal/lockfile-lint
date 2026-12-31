@@ -70,3 +70,48 @@ describe('pnpm v9', () => {
     expect(new ValidateIntegrity({packages}).validate({integrityStrict: true}).type).toBe('error')
   })
 })
+
+describe('pnpm resolution policies', () => {
+  test('reports implicit registries separately from successful URL checks', () => {
+    const packages = entry('{integrity: sha1-old}')
+    const host = new ValidateHost({packages})
+    const url = new ValidateUrl({packages})
+    for (const result of [
+      host.validate(['npm']), url.validate([]), new ValidateHttps({packages}).validate(),
+      new ValidateScheme({packages}).validate(['https:']), new ValidatePackageNames({packages}).validate()
+    ]) {
+      expect(result).toEqual({type: 'success', errors: [], skippedImplicitRegistries: 1})
+    }
+    expect(host.validateSingle('demo@1.0.0', ['npm'])).toBe(false)
+    expect(url.validateSingle('demo@1.0.0', [])).toBe(false)
+  })
+
+  const commit = 'a'.repeat(40)
+  test.each([
+    ['{type: directory, directory: ../lib}', 'file:../lib', true],
+    [`{type: git, repo: git+ssh://git@example.org/demo, commit: ${commit}}`, `git+ssh://git@example.org/demo#${commit}`, true],
+    ['{type: binary, url: "https://example.org/bin"}', 'https://example.org/bin', false],
+    ['{tarball: "file:archive"}', 'file:archive', false],
+    [`{tarball: "https://github.com/demo/demo#${commit}"}`, `https://github.com/demo/demo#${commit}`, false]
+  ])('keeps source and strict integrity semantics for %s', (resolution, resolved, exempt) => {
+    const packages = entry(resolution)
+    expect(packages['demo@1.0.0'].resolved).toBe(resolved)
+    expect(new ValidateIntegrity({packages}).validateSingle('demo@1.0.0', {integrityStrict: true})).toBe(exempt)
+    expect(new ValidateScheme({packages}).validate([new URL(resolved).protocol]).type).toBe('success')
+  })
+
+  test.each([
+    '{tarball: "ftp://example.org/a"}', '{tarball: "git+ssh:foo"}',
+    '{type: git, repo: "https://example.org/repo#main", commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}',
+    '{type: git, repo: "https://example.org/repo", commit: main}',
+    '{type: binary, url: []}', '{type: directory, directory: ""}', '{<<: {integrity: sha512-x}}'
+  ])('rejects ambiguous sources %s', resolution => {
+    expect(() => entry(resolution)).toThrow(ParsingError)
+  })
+
+  test('rejects malformed package metadata', () => {
+    for (const value of ['{bad: {resolution: {integrity: x}}}', '{demo@1: {version: [], resolution: {integrity: x}}}']) {
+      expect(() => parse(`lockfileVersion: 9.0\npackages: ${value}`)).toThrow(ParsingError)
+    }
+  })
+})

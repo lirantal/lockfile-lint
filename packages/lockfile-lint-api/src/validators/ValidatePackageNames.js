@@ -1,5 +1,6 @@
 'use strict'
 
+const hasExplicitSource = require('../common/hasExplicitSource')
 const debug = require('debug')('lockfile-lint')
 const {REGISTRY} = require('../common/constants')
 
@@ -21,7 +22,7 @@ module.exports = class ValidatePackageNames {
     const packageNameAliasPairs = this._getPackageNameAliasPairs(packageNameAliases)
 
     for (const [packageName, packageMetadata] of Object.entries(this.packages)) {
-      if (!('resolved' in packageMetadata)) {
+      if (!hasExplicitSource(packageMetadata, validationResult)) {
         continue
       }
 
