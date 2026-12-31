@@ -53,7 +53,7 @@ module.exports = async (argv, exitProcess = false, searchFrom = process.cwd()) =
       type: {
         alias: ['t'],
         type: 'string',
-        describe: 'lockfile type, options are "npm" or "yarn"'
+        describe: 'lockfile type, options are "npm", "yarn" or "pnpm"'
       },
       'validate-https': {
         alias: ['s'],
@@ -117,6 +117,7 @@ module.exports = async (argv, exitProcess = false, searchFrom = process.cwd()) =
         default: 'pretty'
       }
     })
+    .example('lockfile-lint --path pnpm-lock.yaml --validate-integrity-strict')
     .example('lockfile-lint --path yarn.lock --validate-https')
     .example('lockfile-lint --path yarn.lock --validate-https --allowed-hosts npm yarn verdaccio')
     .example(
