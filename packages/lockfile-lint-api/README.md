@@ -165,6 +165,7 @@ The following lockfile validators are supported
 | ValidateHost         | validates a whitelist of allowed hosts to be used for resources in the lockfile | ✅          |
 | ValidatePackageNames | validates that the resolved URL matches the package name                        | ✅          |
 | ValidateScheme       | validates a whitelist of allowed URI schemes to be used for hosts               | ✅          |
+| ValidateUrl          | checks resolved URLs against an allowlist                                      | ✅ |
 | ValidateGitHubCommit | checks GitHub pins against default branch history through REST or synchronous evidence | ✅ |
 | ValidateIntegrity    | validates that the integrity hash type is sha512                                | ✅          |
 
@@ -215,7 +216,14 @@ result shape (a promise for online checks). Errors include `name`, `host`,
 
 ## Success and failures
 
-When validators encounter errors they will throw an exception, and on either success or failure in validating data they will always return a descriptive object for the validation task.
+The six local validators return a result synchronously. Only
+`ValidateGitHubCommit.validate()` returns a promise. Await it before reading
+`type` or `errors`. Its offline counterpart, `validateSync(lookup)`, returns
+the result directly.
+
+A completed check reports findings in `errors`, including GitHub lookups
+that could not establish ancestry. Handle exceptions and rejected promises
+separately from these results. They indicate the check could not run to completion.
 
 ### Successful validation
 
