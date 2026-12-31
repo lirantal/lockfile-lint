@@ -50,12 +50,17 @@ async function runValidators ({type, path, validators} = {}) {
       validatorOptions: validator.options
     })
 
+    const errors = validationResult && validationResult.errors
+    if (!Array.isArray(errors) || validationResult.type !== (errors.length ? 'error' : 'success')) {
+      throw new Error(`Invalid result from ${validator.name}`)
+    }
+
     // Each URL policy reports the same implicit packages for this file.
     if (validationResult.skippedImplicitRegistries) {
       skippedImplicitRegistries = validationResult.skippedImplicitRegistries
     }
     if (validationResult.type === 'error') {
-      validationResult.errors.forEach(validationError => {
+      errors.forEach(validationError => {
         console.error(validationError.message)
         validatorFailures++
         if (validationError.code === 'UNVERIFIABLE') unverifiableFailures++
