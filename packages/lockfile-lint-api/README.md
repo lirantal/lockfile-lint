@@ -165,9 +165,51 @@ The following lockfile validators are supported
 | ValidateHost         | validates a whitelist of allowed hosts to be used for resources in the lockfile | ✅          |
 | ValidatePackageNames | validates that the resolved URL matches the package name                        | ✅          |
 | ValidateScheme       | validates a whitelist of allowed URI schemes to be used for hosts               | ✅          |
+| ValidateGitHubCommit | checks GitHub pins against main history through REST or synchronous evidence | ✅ |
 | ValidateIntegrity    | validates that the integrity hash type is sha512                                | ✅          |
 
-**NOTE:** package entries without a `resolved` field (for example, those installed from the local filesystem) will automatically pass all url-based validators.
+**NOTE:** package entries without a `resolved` field (for example, those installed from the local filesystem) are skipped by resolved-URL checks. GitHub verification also reads declarations.
+
+## GitHub commit verification
+
+Version 6 preserves the existing synchronous validators and default parser output.
+For this policy request the extra `sources` array, which includes raw declarations
+and may contain sensitive URLs. Do not log it.
+
+```js
+const {ParseLockfile, ValidateGitHubCommit} = require('lockfile-lint-api')
+const {sources} = new ParseLockfile({lockfilePath: 'package-lock.json'})
+  .parseSync({includeSources: true})
+const validator = new ValidateGitHubCommit({sources})
+
+async function checkOnline () {
+  const result = await validator.validate()
+  if (result.type === 'error') throw new Error(result.errors.map(e => e.message).join('\n'))
+}
+
+function checkOffline (evidence) {
+  return validator.validateSync(({host, repository, sha}) =>
+    evidence.get(host + '/' + repository + '/' + sha)
+  )
+}
+```
+
+Choose one path. `validate()` uses the GitHub REST API and reads `GITHUB_TOKEN`,
+`GITHUB_SERVER_URL` and `GITHUB_API_URL` from the environment. Pass `env: {}`
+to the constructor for anonymous public defaults. See [CLI configuration](https://github.com/lirantal/lockfile-lint/tree/main/packages/lockfile-lint#github-commit-verification)
+for endpoints, request limits and coverage.
+
+`validateSync(lookup)` performs no network I/O. Supply a synchronous function
+backed by trusted, fresh evidence for the exact repository and `refs/heads/main`.
+Return `true` for the tip or an ancestor, `false` for a proven non-ancestor and
+`undefined` for missing evidence. A cache of known commit IDs alone is insufficient.
+Keys use lowercase hosts, repositories and SHAs. Both paths return the usual
+result shape (a promise for online checks). Errors include `name`, `host`,
+`repository`, `sha`, `message` and one of these codes.
+
+- `UNPINNED` means a recognized source lacks a usable full SHA.
+- `UNREACHABLE` means the pin is outside main history.
+- `UNVERIFIABLE` means ancestry could not be established, including failed lookups.
 
 ## Success and failures
 
