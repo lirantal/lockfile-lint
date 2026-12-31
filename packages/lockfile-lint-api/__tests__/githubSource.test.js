@@ -174,12 +174,17 @@ test('Berry declaration-only commit selectors require ancestry evidence', () => 
   resolution: "app@workspace:."
   dependencies:
     tool: "https://github.com/org/tool.git#commit=${sha}"
-    nested:
-      dependencies:
-        child: "git+ssh://git@github.com/org/child.git#commit=${sha}"
-  optionalDependencies:
-    optional: "github:org/optional#commit=${sha}"
-    short: "github:org/short#commit=abcdef0"
+    nested: "npm:1.0.0"
+    optional: "https://github.com/org/optional.git#commit=${sha}"
+    short: "https://github.com/org/short.git#commit=abcdef0"
+  dependenciesMeta:
+    optional:
+      optional: true
+"nested@npm:1.0.0":
+  version: 1.0.0
+  resolution: "nested@npm:1.0.0"
+  dependencies:
+    child: "git+ssh://git@github.com/org/child.git#commit=${sha}"
 `
   const parser = new ParseLockfile({lockfileType: 'yarn', lockfileText})
   const {sources} = parser.parseSync({includeSources: true})
