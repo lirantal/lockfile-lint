@@ -38,3 +38,15 @@ test('propagates a rejection and stops before the next validator', async () => {
   await expect(runValidators({validators})).rejects.toBe(failure)
   expect(ValidateHttpsManager).not.toHaveBeenCalled()
 })
+
+test.each([
+  {type: 'unknown', errors: []},
+  {type: 'success'},
+  {type: 'success', errors: [{message: 'unexpected finding'}]},
+  {type: 'error', errors: []}
+])('rejects inconsistent validator results %p', async result => {
+  ValidateGitHubCommitManager.mockResolvedValue(result)
+  ValidateHttpsManager.mockReturnValue({type: 'success', errors: []})
+  await expect(runValidators({validators})).rejects.toThrow('Invalid result from validateGithubCommits')
+  expect(ValidateHttpsManager).not.toHaveBeenCalled()
+})
