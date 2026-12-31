@@ -32,12 +32,38 @@ npm install --save lockfile-lint
 `lockfile-lint` can be installed per a project scope, or globally and exposes a `lockfile-lint` executable that should be practiced during builds, CIs, and general static code analysis procedures to ensure that lockfiles are kept up to date with pre-defined security and usage policies.
 
 ```bash
-lockfile-lint --type <yarn|npm> --path <path-to-lockfile> --validate-https --allowed-hosts <host-to-match> --allowed-urls <urls-to-match>
+lockfile-lint --type <yarn|npm|pnpm> --path <path-to-lockfile> --validate-https --allowed-hosts <host-to-match> --allowed-urls <urls-to-match>
 ```
 
 Supported lockfiles:
 - npm's `package-lock.json` and `npm-shrinkwrap.json`
 - yarn's `yarn.lock`
+- pnpm's `pnpm-lock.yaml` (lockfile format 9.x)
+
+## pnpm
+
+```bash
+lockfile-lint --path pnpm-lock.yaml --validate-integrity-strict
+lockfile-lint --path custom.yaml --type pnpm --allowed-hosts npm --validate-https
+```
+
+The CLI checks each entry in the `packages` table once per policy. It does
+not resolve importer aliases, read registry configuration or fetch packages.
+Host, HTTPS, scheme, URL and package-name policies skip registry entries
+without a recorded URL. The CLI reports the count once per file on stderr.
+This warning alone leaves the exit code at zero, even if every URL was implicit.
+Integrity checks still run when requested.
+
+To record registry tarball URLs with pnpm 12, set `lockfileIncludeTarballUrl: true`
+in `pnpm-workspace.yaml` and regenerate the lockfile. Review the resulting URLs
+before committing. Check your registry configuration separately.
+
+Strict integrity requires a complete SHA-512 digest for registry packages,
+tarballs (including local archives) and binaries. Typed local directories and
+Git repositories pinned to a full commit are exempt. For projects that allow
+local directories, use `--allowed-schemes https: file:` instead of `--validate-https`.
+Unsupported versions, duplicate keys, multiple YAML documents and unsupported
+resolution types cause a parsing error and exit code 1.
 
 # Example
 
@@ -79,7 +105,7 @@ lockfile-lint --path yarn.lock --allowed-hosts yarn --allowed-urls https://githu
 | command line argument            | description                                                                                                                                                                                                                                                                           | implemented   |
 |----------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------|
 | `--path`, `-p`                   | path to the lockfile but you can also provide a glob matching pattern as long as it isn't expanded by a shell like bash or zsh. If that's the case, you can provide it as a string, for example: `-p '/Users/lirantal/repos/**/package-lock.json'` to match multiple lockfiles. The command fails if no file matches        | ✅            |
-| `--type`, `-t`                   | lockfile type, options are `npm` or `yarn`                                                                                                                                                                                                                                            | ✅            |
+| `--type`, `-t`                   | lockfile type, options are `npm`, `yarn` or `pnpm`                                                                                                                                                                                                                                            | ✅            |
 | `--format`, `-f`                 | sets what type of report output is desired, one of [ `pretty`, `plain` ] with `plain` removing colors & status symbols from output                                                                                                                                                    | ✅            |
 | `--validate-https`, `-s`         | validates the use of HTTPS as protocol schema for all resources in the lockfile                                                                                                                                                                                                       | ✅            |
 | `--allowed-hosts`, `-a`          | validates a list of allowed hosts to be used for all resources in the lockfile. Supported short-hands aliases are `npm`, `yarn`, and `verdaccio` which will match URLs `https://registry.npmjs.org`, `https://registry.yarnpkg.com` and `https://registry.verdaccio.org` respectively | ✅            |
@@ -95,7 +121,7 @@ lockfile-lint --path yarn.lock --allowed-hosts yarn --allowed-urls https://githu
 # Strict integrity validation
 
 Use `--validate-integrity-strict` to require a complete, base64-encoded SHA-512
-digest for each dependency in npm lockfiles (versions 1, 2 and 3) or Yarn Classic
+digest for each dependency in npm lockfiles (versions 1, 2 and 3), pnpm v9 or Yarn Classic
 lockfiles:
 
 ```bash
