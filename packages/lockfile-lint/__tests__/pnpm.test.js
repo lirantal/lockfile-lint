@@ -74,3 +74,16 @@ test.each([
   expect(result.stderr).toContain(message)
   expect(result.stdout).not.toContain('No issues detected')
 })
+
+test('counts skipped packages once per file across URL validators', () => {
+  const {runValidators} = require('../src/main')
+  const result = runValidators({
+    path: path.join(__dirname, '../../lockfile-lint-api/__tests__/__fixtures__/pnpm/pnpm-lock.yaml'),
+    validators: [
+      {name: 'validateHosts', values: ['mirror.example.org']},
+      {name: 'validateSchemes', values: ['http:']}
+    ]
+  })
+  expect(result.skippedImplicitRegistries).toBe(1)
+  expect(result.validatorSuccesses).toBe(2)
+})

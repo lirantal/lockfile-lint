@@ -115,3 +115,8 @@ describe('pnpm resolution policies', () => {
     }
   })
 })
+
+test('rejects truncated lockfiles and orphan snapshots', () => {
+  expect(() => parse('lockfileVersion: 9.0')).toThrow(ParsingError)
+  expect(() => parse('lockfileVersion: 9.0\npackages: {}\nsnapshots: {demo@1: {}}')).toThrow(ParsingError)
+})

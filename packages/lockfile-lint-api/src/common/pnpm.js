@@ -8,6 +8,9 @@ const {PNPM_SOURCE} = require('./IntegrityPolicy')
 // Resolve from Yarn so this also works with non-hoisted installations.
 function readYaml (text) {
   const requireFromYarn = createRequire(require.resolve('@yarnpkg/parsers'))
+  // Fail closed if Yarn drops its YAML dependency.
+  const {dependencies} = require('@yarnpkg/parsers/package.json')
+  if (!dependencies['js-yaml']) throw new Error('Yarn YAML parser unavailable')
   const yaml = requireFromYarn('js-yaml')
   return yaml.load(text, {schema: yaml.FAILSAFE_SCHEMA, json: false})
 }
@@ -74,6 +77,10 @@ module.exports = function parsePnpm (text) {
     throw new Error('Unsupported pnpm lockfileVersion (expected 9.x)')
   }
   const {packages = {}} = lockfile
+  if (lockfile.packages === undefined) mapping(lockfile.importers, 'importers')
+  if (lockfile.snapshots && Object.keys(lockfile.snapshots).length && !Object.keys(packages || {}).length) {
+    throw new Error('Missing pnpm packages for snapshots')
+  }
   const object = Object.create(null)
   for (const [id, entry] of Object.entries(mapping(packages, 'packages'))) {
     // eslint-disable-next-line security/detect-object-injection -- null-prototype map
