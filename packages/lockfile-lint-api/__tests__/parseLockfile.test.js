@@ -65,7 +65,7 @@ describe('ParseLockfile', () => {
     expect(() => {
       parser.parseSync()
     }).toThrowError(
-      'Unable to find relevant lockfile parser for type "meow", the currently available options are npm,yarn.'
+      'Unable to find relevant lockfile parser for type "meow", the currently available options are npm,yarn,pnpm.'
     )
   })
 
@@ -78,7 +78,7 @@ describe('ParseLockfile', () => {
     const parser = new ParseLockfile({lockfileText: '{}', lockfileType: 'meow'})
     expect(() => parser.parseSync()).toThrowError(ParsingError)
     expect(() => parser.parseSync()).toThrowError(
-      'Unable to find relevant lockfile parser for type "meow", the currently available options are npm,yarn.'
+      'Unable to find relevant lockfile parser for type "meow", the currently available options are npm,yarn,pnpm.'
     )
   })
 
@@ -86,7 +86,7 @@ describe('ParseLockfile', () => {
     const parser = new ParseLockfile({lockfileText: '{}'})
     expect(() => parser.parseSync()).toThrowError(ParsingError)
     expect(() => parser.parseSync()).toThrowError(
-      'Unable to find relevant lockfile parser for lockfile text, provide the lockfileType option (npm,yarn).'
+      'Unable to find relevant lockfile parser for lockfile text, provide the lockfileType option (npm,yarn,pnpm).'
     )
   })
 

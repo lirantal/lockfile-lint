@@ -6,6 +6,7 @@ const debug = require('debug')('lockfile-lint')
 
 const path = require('path')
 const yarnParseSyml = require('@yarnpkg/parsers').parseSyml
+const parsePnpm = require('./common/pnpm')
 const hash = require('object-hash')
 const {VERIFIED_BUNDLE, hasStrictIntegrity, isIntegrityExempt} = require('./common/IntegrityPolicy')
 const {ParsingError, ERROR_MESSAGES} = require('./common/ParsingError')
@@ -143,6 +144,7 @@ class ParseLockfile {
 
   resolvePkgMgrForLockfile () {
     const lockfileResolversByPackageManager = {
+      pnpm: this.parsePnpmLockfile,
       npm: this.parseNpmLockfile,
       npmjs: this.parseNpmLockfile,
       yarn: this.parseYarnLockfile,
@@ -167,6 +169,7 @@ class ParseLockfile {
     }
 
     const lockfileResolverByFilename = {
+      'pnpm-lock.yaml': this.parsePnpmLockfile,
       'package-lock.json': this.parseNpmLockfile,
       'npm-shrinkwrap.json': this.parseNpmLockfile,
       'yarn.lock': this.parseYarnLockfile
@@ -186,6 +189,14 @@ class ParseLockfile {
       throw new ParsingError(PARSE_YARNLOCKFILE_FAILED, this.options.lockfilePath, error)
     }
     return parsedFile
+  }
+
+  parsePnpmLockfile (lockfileBuffer) {
+    try {
+      return parsePnpm(lockfileBuffer)
+    } catch (error) {
+      throw new ParsingError(ERROR_MESSAGES.PARSE_PNPMLOCKFILE_FAILED, this.options.lockfilePath, error)
+    }
   }
 
   parseNpmLockfile (lockfileBuffer) {

@@ -12,6 +12,7 @@ const ERROR_MESSAGES = {
   NO_PARSER_FOR_TEXT: () =>
     `Unable to find relevant lockfile parser for lockfile text, provide the lockfileType option (${LOCKFILE_TYPES}).`,
   READ_FAILED: path => `Unable to read lockfile "${path}"`,
+  PARSE_PNPMLOCKFILE_FAILED: path => `Unable to parse pnpm lockfile "${path}"`,
   PARSE_NPMLOCKFILE_FAILED: path => `Unable to parse npm lockfile "${path}"`,
   PARSE_YARNLOCKFILE_FAILED: path => `Unable to parse yarn lockfile "${path}"`
 }
