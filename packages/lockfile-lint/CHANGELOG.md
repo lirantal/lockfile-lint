@@ -1,5 +1,18 @@
 # Change Log
 
+## 6.0.0
+
+### Major Changes
+
+- [#260](https://github.com/lirantal/lockfile-lint/pull/260) [`2de9969f0303eccbd75bd5897fd19dd2a4dc42d9`](https://github.com/lirantal/lockfile-lint/commit/2de9969f0303eccbd75bd5897fd19dd2a4dc42d9) Thanks [@lirantal](https://github.com/lirantal)! - Add opt-in GitHub dependency verification against the declared repository's default branch history. Enable `--validate-github-commits` to require full, integrated SHAs and fail on incomplete verification. The CLI now awaits validators. Existing public synchronous checks remain available. API consumers can use `ValidateGitHubCommit.validate()` online or `validateSync(lookup)` with trusted local evidence.
+
+- [#258](https://github.com/lirantal/lockfile-lint/pull/258) [`13d3e63ce0bcbf93222a16b02baaf3c9880a1174`](https://github.com/lirantal/lockfile-lint/commit/13d3e63ce0bcbf93222a16b02baaf3c9880a1174) Thanks [@lirantal](https://github.com/lirantal)! - Lint pnpm lockfiles in format 9.x by filename or explicit type. Validate integrity and recorded sources, and report registry entries whose URLs are unavailable for URL checks.
+
+### Patch Changes
+
+- Updated dependencies [[`2de9969f0303eccbd75bd5897fd19dd2a4dc42d9`](https://github.com/lirantal/lockfile-lint/commit/2de9969f0303eccbd75bd5897fd19dd2a4dc42d9), [`13d3e63ce0bcbf93222a16b02baaf3c9880a1174`](https://github.com/lirantal/lockfile-lint/commit/13d3e63ce0bcbf93222a16b02baaf3c9880a1174), [`3b1220b1d840221c11d6fca3ad14041673c08b2e`](https://github.com/lirantal/lockfile-lint/commit/3b1220b1d840221c11d6fca3ad14041673c08b2e)]:
+  - lockfile-lint-api@6.0.0
+
 ## 5.1.2
 
 ### Patch Changes
