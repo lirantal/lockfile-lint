@@ -8,6 +8,7 @@ const path = require('path')
 const yarnParseSyml = require('@yarnpkg/parsers').parseSyml
 const parsePnpm = require('./common/pnpm')
 const hash = require('object-hash')
+const collectSources = require('./common/DependencySources')
 const {VERIFIED_BUNDLE, hasStrictIntegrity, isIntegrityExempt} = require('./common/IntegrityPolicy')
 const {ParsingError, ERROR_MESSAGES} = require('./common/ParsingError')
 const {
@@ -112,9 +113,10 @@ class ParseLockfile {
 
   /**
    * Synchronously parses a lockfile
+   * @param {{includeSources?: boolean}} [options] Include raw source declarations and resolutions.
    * @return {object} parsed file
    */
-  parseSync () {
+  parseSync ({includeSources = false} = {}) {
     const lockfileParser = this.resolvePkgMgrForLockfile()
     if (!lockfileParser) {
       if (this.isLockfileTypeGiven()) {
@@ -139,7 +141,7 @@ class ParseLockfile {
       }
     }
 
-    return lockfileParser.call(this, file)
+    return lockfileParser.call(this, file, includeSources)
   }
 
   resolvePkgMgrForLockfile () {
@@ -181,25 +183,36 @@ class ParseLockfile {
     return lockfileResolverByFilename[baseFilename]
   }
 
-  parseYarnLockfile (lockfileBuffer) {
+  parseYarnLockfile (lockfileBuffer, includeSources) {
     let parsedFile
     try {
       parsedFile = yarnParseAndVerify(lockfileBuffer)
     } catch (error) {
       throw new ParsingError(PARSE_YARNLOCKFILE_FAILED, this.options.lockfilePath, error)
     }
+    if (includeSources) {
+      parsedFile.sources = collectSources(parsedFile.object, {berry: parsedFile.format === 'yarn-berry'})
+    }
     return parsedFile
   }
 
-  parsePnpmLockfile (lockfileBuffer) {
+  parsePnpmLockfile (lockfileBuffer, includeSources) {
     try {
-      return parsePnpm(lockfileBuffer)
+      const parsed = parsePnpm(lockfileBuffer)
+      if (includeSources) {
+        // Only the normalized resolution describes the pnpm download source.
+        parsed.sources = Object.entries(parsed.object).map(([name, metadata]) =>
+          metadata.implicitRegistry ? {name, implicitRegistry: true} : {name, value: metadata.resolved}
+        )
+      }
+      return parsed
     } catch (error) {
       throw new ParsingError(ERROR_MESSAGES.PARSE_PNPMLOCKFILE_FAILED, this.options.lockfilePath, error)
     }
   }
 
-  parseNpmLockfile (lockfileBuffer) {
+  parseNpmLockfile (lockfileBuffer, includeSources) {
+    let sources
     let flattenedDepTree
     try {
       const packageJsonParsed = JSON.parse(lockfileBuffer)
@@ -220,6 +233,9 @@ class ParseLockfile {
         npmDepsTree = packageJsonParsed.packages
       }
 
+      if (includeSources) {
+        sources = collectSources(npmDepsTree || {}, {npmTable: npmDepsTree === packageJsonParsed.packages})
+      }
       flattenedDepTree = npmDepsTree
         ? this._flattenNpmDepsTree(npmDepsTree, {}, npmDepsTree === packageJsonParsed.packages)
         : {}
@@ -227,10 +243,9 @@ class ParseLockfile {
       throw new ParsingError(PARSE_NPMLOCKFILE_FAILED, this.options.lockfilePath, error)
     }
 
-    return {
-      type: 'success',
-      object: flattenedDepTree
-    }
+    const result = {type: 'success', object: flattenedDepTree}
+    if (includeSources) result.sources = sources
+    return result
   }
 
   _hasVerifiedBundler (packagePath, packages) {

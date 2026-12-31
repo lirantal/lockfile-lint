@@ -1,6 +1,7 @@
 'use strict'
 
 const {
+  ValidateGitHubCommit,
   ValidateHost,
   ParseLockfile,
   ValidateHttps,
@@ -12,6 +13,7 @@ const {
 const debug = require('debug')('lockfile-lint')
 
 module.exports = {
+  ValidateGitHubCommitManager,
   ValidateHostManager,
   ValidateHttpsManager,
   ValidatePackageNamesManager,
@@ -135,4 +137,10 @@ function ValidateIntegrityManager ({path, type, validatorValues, validatorOption
   const validator = new ValidateIntegrity({packages: lockfile.object, format: lockfile.format})
 
   return validator.validate(validatorOptions)
+}
+
+function ValidateGitHubCommitManager ({path, type}) {
+  const parser = new ParseLockfile({lockfilePath: path, lockfileType: type})
+  const {sources} = parser.parseSync({includeSources: true})
+  return new ValidateGitHubCommit({sources}).validate()
 }

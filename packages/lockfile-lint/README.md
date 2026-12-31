@@ -118,6 +118,7 @@ lockfile-lint --path yarn.lock --allowed-hosts yarn --allowed-urls https://githu
 | `--empty-hostname`, `-e`         | allow empty hostnames, or set to false if you wish for a stricter policy                                                                                                                                                                                                              | ✅            |
 | `--validate-package-names`, `-n` | validates that the resolved URL matches the package name                                                                                                                                                                                                                              | ✅            |
 | `--validate-integrity`, `-i`     | validates the integrity field is a sha512 hash                                                                                                                                                                                                                                        | ✅            |
+| `--validate-github-commits` | verify full GitHub pins against upstream default branch history over HTTPS | ✅ |
 | `--validate-integrity-strict` | requires complete SHA-512 integrity, with exceptions for Git, local directory, linked and bundled dependencies | ✅ |
 | `--allowed-package-name-aliases`, `-l` | allow package name aliases to be used by specifying package name and their alias as pairs (e.g: `string-width-cjs:string-width`)                                                                                                                                                | ✅            |
 | `--integrity-exclude`            | exclude packages from the `--validate-integrity` check                                                                                                                                                                                                                                | ✅            |
@@ -189,6 +190,57 @@ non-zero. When this is the only failure, the CLI reports
 claiming security issues. If other validators also fail (for example,
 `--validate-https`), it retains `Error: security issues detected!` for those
 findings. This applies to both plain and pretty output.
+
+# GitHub commit verification
+
+Version 6 keeps existing policies offline. To enable the new policy, use
+`validateGithubCommits: true` in a trusted configuration file or run:
+
+```sh
+lockfile-lint --path package-lock.json --validate-github-commits
+```
+
+Use `--no-validate-github-commits` to override the configuration. Run before
+installing dependencies, using a trusted CLI and configuration. Keep independent
+host, scheme and integrity policies. Allowing a URL does not waive this check.
+
+Each recognized GitHub declaration and resolution must pin a full 40-hex SHA
+equal to or ancestral to the declared repository's **default branch**.
+Replace tag, branch and short references with full integrated SHAs, including
+optional declarations even when a resolved pin exists. GitHub identifies the default branch, which may be
+`main`, `master` or a custom name. Missing branch metadata fails verification. A squash merge may require a new pin. Ancestry alone
+cannot establish review, code safety or which repositories you should trust.
+
+The check covers npm lockfiles and shrinkwrap, Yarn Classic and Berry, and
+explicit package resolutions in pnpm lockfiles (format 9.x). For pnpm, Git
+resolutions use their recorded repository and commit. Registry entries without
+a URL produce the usual skipped-package warning.
+Recognized forms include `github:owner/repo#SHA`, `owner/repo#SHA`, Git HTTPS
+and SSH URLs, Berry `#commit=SHA` and common GitHub archive and codeload paths.
+Yarn Berry declarations and resolutions both support `#commit=SHA`.
+npm and Yarn Classic require a bare SHA. Web ports must match the configured endpoint. SSH and
+native Git use their standard ports (22 and 9418). Local workspace paths,
+unsupported protocols, other hosts, wrappers and sources absent from the
+lockfile can go unchecked.
+
+| Optional environment variable | Behavior |
+| --- | --- |
+| `GITHUB_TOKEN` | Uses a bearer token for the configured server. Grant only repository Contents read access. Public requests are anonymous by default. |
+| `GITHUB_SERVER_URL` | Defaults to `https://github.com`. Set to a trusted Enterprise origin such as `https://git.example.org`. |
+| `GITHUB_API_URL` | Defaults to `https://api.github.com` or the Enterprise origin plus `/api/v3`. A standard Enterprise API URL alone also selects its server. Configured values must agree. |
+
+On Enterprise, public GitHub URLs and shorthand still use public GitHub anonymously.
+Only the configured API receives the token. The check sends repository names and
+SHAs, follows no redirects, and spaces request starts at least one second apart
+within each lockfile. It reads the repository metadata and exact default branch ref
+once per host and repository, then compares each
+distinct non-tip SHA once. Requests time out after ten seconds. HTTP 401, 403 and
+429 suspend further requests to that host for the file. On Node versions with
+environment proxy support, use `NODE_USE_ENV_PROXY=1` when required.
+
+Exit status 1 includes both policy violations and incomplete verification.
+For incomplete checks, inspect connectivity, rate limits, repository access
+and the existence of `main`. See [evidence and limitations](https://github.com/lirantal/lockfile-lint/blob/main/docs/github-commit-verification.md).
 
 # File-Based Configuration
 

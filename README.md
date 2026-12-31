@@ -74,6 +74,21 @@ You can use `lockfile-lint` as a standalone CLI tool, or as an API library using
 - [lockfile-lint](https://github.com/lirantal/lockfile-lint/tree/main/packages/lockfile-lint) - a CLI tool that can be easily integrated as a pre-commit hook or part of a CI/build
 - [lockfile-lint-api](https://github.com/lirantal/lockfile-lint/tree/main/packages/lockfile-lint-api) - a library providing a programmatic API
 
+## Verify GitHub dependencies before installation
+
+For projects that allow GitHub dependencies, opt in to checking full commit
+pins against the declared repository's default branch history.
+
+```sh
+lockfile-lint --path package-lock.json --validate-github-commits
+```
+
+Use a trusted installation of the CLI. This sends repository names and SHAs
+to the GitHub API. Public checks work anonymously. Branches, tags, missing
+evidence and commits outside the default branch fail the check. Existing policies remain
+offline by default. See [configuration and migration](./packages/lockfile-lint/README.md#github-commit-verification)
+and [the investigation and limitations](./docs/github-commit-verification.md).
+
 ## Security Disclaimer
 
 Please be advised of the following security disclaimers that are outside of the control of a lockfile linter:

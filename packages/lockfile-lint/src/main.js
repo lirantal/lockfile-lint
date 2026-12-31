@@ -2,6 +2,7 @@
 
 const debug = require('debug')('lockfile-lint')
 const {
+  ValidateGitHubCommitManager,
   ValidateHostManager,
   ValidateHttpsManager,
   ValidatePackageNamesManager,
@@ -11,6 +12,7 @@ const {
 } = require('../src/validators')
 
 const validatorFunctions = new Map([
+  ['validateGithubCommits', ValidateGitHubCommitManager],
   ['validateHosts', ValidateHostManager],
   ['validateHttps', ValidateHttpsManager],
   ['ValidatePackageNames', ValidatePackageNamesManager],
@@ -19,8 +21,9 @@ const validatorFunctions = new Map([
   ['validateIntegrity', ValidateIntegrityManager]
 ])
 
-function runValidators ({type, path, validators} = {}) {
+async function runValidators ({type, path, validators} = {}) {
   let skippedImplicitRegistries = 0
+  let unverifiableFailures = 0
   let validatorCount = 0
   let validatorFailures = 0
   let validatorSuccesses = 0
@@ -30,17 +33,17 @@ function runValidators ({type, path, validators} = {}) {
     throw new Error('provided object must have a validators array list')
   }
 
-  validators.forEach(validator => {
+  for (const validator of validators) {
     const validatorFunction = validatorFunctions.get(validator.name)
     if (!validatorFunction) {
-      return false
+      continue
     }
 
     validatorCount++
     debug(`invoking validator for: ${validator.name}`)
 
     // eslint-disable-next-line security/detect-object-injection
-    const validationResult = validatorFunction({
+    const validationResult = await validatorFunction({
       path,
       type,
       validatorValues: validator.values,
@@ -55,16 +58,18 @@ function runValidators ({type, path, validators} = {}) {
       validationResult.errors.forEach(validationError => {
         console.error(validationError.message)
         validatorFailures++
+        if (validationError.code === 'UNVERIFIABLE') unverifiableFailures++
         if (validationError.unsupportedFormat === true) unsupportedFormatFailures++
       })
     } else {
       debug(`validator ${validator.name} reported no issues`)
       validatorSuccesses++
     }
-  })
+  }
 
   return {
     skippedImplicitRegistries,
+    unverifiableFailures,
     validatorCount,
     validatorFailures,
     validatorSuccesses,

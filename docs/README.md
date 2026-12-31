@@ -8,6 +8,7 @@ This directory contains project documentation for maintainers and coding agents.
 - [Testing](./testing.md) - test commands, test organization, and verification expectations.
 - [Bundled integrity fixtures](../packages/lockfile-lint-api/__tests__/__fixtures__/bundled-integrity/README.md) - npm-generated fixtures and regeneration commands.
 - [Architecture](./architecture.md) - repository structure, package boundaries, and important flows.
+- [GitHub commit verification](./github-commit-verification.md) - incident evidence, reproduction, policy and limitations.
 - [Conventions](./conventions.md) - coding, documentation, and maintenance conventions.
 
 ## Root References

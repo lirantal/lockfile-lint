@@ -41,6 +41,7 @@ async function run () {
   const isPrettyFormat = config.format === 'pretty'
 
   const supportedValidators = new Map([
+    ['validate-github-commits', 'validateGithubCommits'],
     ['allowed-hosts', 'validateHosts'],
     ['validate-https', 'validateHttps'],
     ['validate-package-names', 'ValidatePackageNames'],
@@ -104,7 +105,7 @@ async function run () {
 
     let result
     try {
-      result = main.runValidators({
+      result = await main.runValidators({
         path: lockfilePath,
         type: config.type,
         validators
@@ -119,6 +120,7 @@ async function run () {
 
     const {
       skippedImplicitRegistries,
+      unverifiableFailures,
       validatorCount,
       validatorFailures,
       validatorSuccesses,
@@ -136,11 +138,13 @@ async function run () {
     }
 
     if (validatorFailures !== 0) {
-      error(
-        validatorFailures === unsupportedFormatFailures
-          ? 'Error: unsupported lockfile format for --validate-integrity-strict'
-          : 'Error: security issues detected!'
-      )
+      if (validatorFailures === unsupportedFormatFailures) {
+        error('Error: unsupported lockfile format for --validate-integrity-strict')
+      } else if (validatorFailures === unverifiableFailures + unsupportedFormatFailures) {
+        error('Error: GitHub commit verification incomplete')
+      } else {
+        error('Error: security issues detected!')
+      }
       process.exit(1)
     } else {
       success(skippedImplicitRegistries ? 'No issues detected in the checks performed' : 'No issues detected')
