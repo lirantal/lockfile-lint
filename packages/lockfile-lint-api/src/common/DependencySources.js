@@ -3,6 +3,12 @@
 // Capture declarations before npm normalization drops the root, optional
 // dependencies and duplicate entries. Never turn them into synthetic packages.
 function collectSources (entries, {npmTable = false, berry = false} = {}, sources = []) {
+  // Berry uses #commit= in both dependency descriptors and resolved locators.
+  function addSource (name, value) {
+    if (typeof value !== 'string') return
+    sources.push(berry ? {name, value, berryLocator: true} : {name, value})
+  }
+
   for (const [key, metadata] of Object.entries(entries)) {
     if (!metadata || typeof metadata !== 'object') continue
     const name = npmTable ? key.split('node_modules/').pop() : key
@@ -11,12 +17,9 @@ function collectSources (entries, {npmTable = false, berry = false} = {}, source
       metadata.link === true && !/^(?:[a-z][a-z0-9+.-]*:|git@)/i.test(metadata.resolved)
         ? null
         : metadata.resolved
-    if (typeof resolved === 'string') {
-      sources.push(berry ? {name, value: resolved, berryLocator: true} : {name, value: resolved})
-    }
-    for (const value of [metadata.version, metadata.from]) {
-      if (typeof value === 'string') sources.push({name, value})
-    }
+    addSource(name, resolved)
+    addSource(name, metadata.version)
+    addSource(name, metadata.from)
     for (const declarations of [
       metadata.dependencies,
       metadata.optionalDependencies,
@@ -26,11 +29,11 @@ function collectSources (entries, {npmTable = false, berry = false} = {}, source
     ]) {
       if (!declarations || typeof declarations !== 'object') continue
       for (const [name, value] of Object.entries(declarations)) {
-        if (typeof value === 'string') sources.push({name, value})
+        addSource(name, value)
       }
     }
     if (!npmTable && metadata.dependencies && typeof metadata.dependencies === 'object') {
-      collectSources(metadata.dependencies, {}, sources)
+      collectSources(metadata.dependencies, {berry}, sources)
     }
   }
   return sources

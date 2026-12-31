@@ -165,3 +165,29 @@ packages:
     expect.objectContaining({name: '@scope/demo', repository: 'org/demo', sha, code: 'UNREACHABLE'})
   ])
 })
+
+test('Berry declaration-only commit selectors require ancestry evidence', () => {
+  const lockfileText = `__metadata:
+  version: 8
+"app@workspace:.":
+  version: 0.0.0
+  resolution: "app@workspace:."
+  dependencies:
+    tool: "https://github.com/org/tool.git#commit=${sha}"
+    nested:
+      dependencies:
+        child: "git+ssh://git@github.com/org/child.git#commit=${sha}"
+  optionalDependencies:
+    optional: "github:org/optional#commit=${sha}"
+    short: "github:org/short#commit=abcdef0"
+`
+  const parser = new ParseLockfile({lockfileType: 'yarn', lockfileText})
+  const {sources} = parser.parseSync({includeSources: true})
+  const lookup = jest.fn(source => source.repository !== 'org/optional')
+  const result = new ValidateGitHubCommit({sources, env: {}}).validateSync(lookup)
+  expect(lookup).toHaveBeenCalledTimes(3)
+  expect(result.errors).toEqual([
+    expect.objectContaining({name: 'optional', sha, code: 'UNREACHABLE'}),
+    expect.objectContaining({name: 'short', code: 'UNPINNED'})
+  ])
+})

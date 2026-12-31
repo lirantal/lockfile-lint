@@ -217,8 +217,8 @@ resolutions use their recorded repository and commit. Registry entries without
 a URL produce the usual skipped-package warning.
 Recognized forms include `github:owner/repo#SHA`, `owner/repo#SHA`, Git HTTPS
 and SSH URLs, Berry `#commit=SHA` and common GitHub archive and codeload paths.
-Only Berry resolution locators interpret `#commit=SHA`. npm and Yarn Classic
-require a bare SHA. Web ports must match the configured endpoint. SSH and
+Yarn Berry declarations and resolutions both support `#commit=SHA`.
+npm and Yarn Classic require a bare SHA. Web ports must match the configured endpoint. SSH and
 native Git use their standard ports (22 and 9418). Local workspace paths,
 unsupported protocols, other hosts, wrappers and sources absent from the
 lockfile can go unchecked.
