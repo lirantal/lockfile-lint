@@ -86,6 +86,17 @@ describe('pnpm resolution policies', () => {
     expect(url.validateSingle('demo@1.0.0', [])).toBe(false)
   })
 
+  test.each([
+    ['../local lib ', 'file:../local%20lib%20'],
+    ['../lib#1?%20', 'file:../lib%231%3F%2520'],
+    [' ', 'file:%20']
+  ])('preserves directory path characters in %j', (directory, expected) => {
+    const packages = entry(`{type: directory, directory: "${directory}"}`)
+    expect(packages['demo@1.0.0'].resolved).toBe(expected)
+    expect(new ValidateUrl({packages}).validate([expected]).type).toBe('success')
+    expect(new ValidateHttps({packages}).validate().type).toBe('error')
+  })
+
   const commit = 'a'.repeat(40)
   test.each([
     ['{type: directory, directory: ../lib}', 'file:../lib', true],

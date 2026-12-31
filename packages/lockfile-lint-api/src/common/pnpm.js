@@ -57,8 +57,11 @@ function normalize (id, entry) {
   } else if (type === 'binary') {
     metadata.resolved = sourceUrl(url, ['https:', 'http:'])
     kind = 'binary'
-  } else if (type === 'directory' && typeof directory === 'string' && directory.trim()) {
-    metadata.resolved = sourceUrl(`file:${directory}`, ['file:'])
+  } else if (type === 'directory' && typeof directory === 'string' && directory.length) {
+    // pnpm stores a path here. Keep relative segments and separators intact
+    // while escaping whitespace, literal percent signs and URL delimiters.
+    const path = encodeURI(directory).replace(/[?#]/g, encodeURIComponent)
+    metadata.resolved = sourceUrl(`file:${path}`, ['file:'])
     kind = 'directory'
   } else if (type === 'git' && typeof commit === 'string' && /^[a-f0-9]{40}$/i.test(commit)) {
     const remote = sourceUrl(repo, ['file:', 'git:', 'ssh:', 'https:', 'http:', 'git+https:', 'git+ssh:'])
