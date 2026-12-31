@@ -3,14 +3,14 @@
 const {githubSource} = require('../common/GitHubSource')
 const {configuration, createVerifier} = require('../common/GitHubClient')
 
-function finding (source, code, reason) {
+function finding (source, code, reason, branch) {
   const {name, host, repository, sha} = source
   const message = [
     reason,
     '    Package: ' + name,
     '    Repository: ' + host + '/' + (repository || '(invalid)'),
     '    Commit: ' + (sha || '(full SHA required)'),
-    '    Branch: refs/heads/main'
+    '    Branch: ' + (branch ? 'refs/heads/' + branch : 'repository default')
   ].join('\n')
   return {name, host, repository, sha, code, message}
 }
@@ -34,14 +34,21 @@ function evaluate (sources, lookup) {
     try {
       result = lookup(source)
     } catch (error) {
-      result = error
+      result = {error}
     }
-    if (result === false) {
-      errors.push(finding(source, 'UNREACHABLE', 'GitHub commit is outside upstream main history'))
-    } else if (result !== true) {
+    if (result.reachable === false) {
+      errors.push(
+        finding(
+          source,
+          'UNREACHABLE',
+          'GitHub commit is outside the upstream default branch history',
+          result.branch
+        )
+      )
+    } else if (result.reachable !== true) {
       const detail =
-        result instanceof Error && /^HTTP [0-9]{3}$/.test(result.message)
-          ? ' (' + result.message + ')'
+        result.error instanceof Error && /^HTTP [0-9]{3}$/.test(result.error.message)
+          ? ' (' + result.error.message + ')'
           : ''
       errors.push(finding(source, 'UNVERIFIABLE', 'Could not verify GitHub commit' + detail))
     }
@@ -71,7 +78,7 @@ module.exports = class ValidateGitHubCommit {
 
   validateSync (lookup) {
     if (typeof lookup !== 'function') throw new Error('A synchronous ancestry lookup is required')
-    return evaluate(this.sources, lookup)
+    return evaluate(this.sources, source => ({reachable: lookup(source)}))
   }
 
   async validate () {
@@ -82,9 +89,9 @@ module.exports = class ValidateGitHubCommit {
       try {
         results.set(source.key, await verify(source))
       } catch (error) {
-        results.set(source.key, error)
+        results.set(source.key, {error})
       }
     }
-    return this.validateSync(source => results.get(source.key))
+    return evaluate(this.sources, source => results.get(source.key))
   }
 }

@@ -57,7 +57,7 @@ module.exports = async (argv, exitProcess = false, searchFrom = process.cwd()) =
       },
       'validate-github-commits': {
         type: 'boolean',
-        describe: 'check GitHub pins against upstream main history using the GitHub API'
+        describe: 'check GitHub pins against the upstream default branch using the GitHub API'
       },
       'validate-https': {
         alias: ['s'],

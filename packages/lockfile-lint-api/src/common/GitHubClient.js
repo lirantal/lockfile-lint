@@ -79,32 +79,46 @@ function createVerifier ({server, base, token}, request = requestJson) {
     }
   }
 
-  async function mainTip (host, path) {
-    const data = await get(host, path + '/git/ref/heads/main')
+  async function defaultTip (host, path) {
+    const {default_branch: branch} = await get(host, path)
+    // Preserve slash-separated names and reject path traversal before URL construction.
     if (
-      data.ref !== 'refs/heads/main' ||
+      typeof branch !== 'string' ||
+      !branch ||
+      branch.includes('..') ||
+      /[\s~^:?*[\\]/.test(branch) ||
+      branch.split('/').some(part => !part || part.startsWith('.'))
+    ) {
+      throw new Error('Invalid default branch')
+    }
+    const encoded = branch
+      .split('/')
+      .map(encodeURIComponent)
+      .join('/')
+    const data = await get(host, path + '/git/ref/heads/' + encoded)
+    if (
+      data.ref !== 'refs/heads/' + branch ||
       data.object.type !== 'commit' ||
       !fullSha.test(data.object.sha)
     ) {
-      throw new Error('Invalid main ref')
+      throw new Error('Invalid default branch ref')
     }
-    return data.object.sha
+    return {branch, tip: data.object.sha}
   }
 
   return async function verify ({host, repository, sha}) {
     const path = '/repos/' + repository
     const key = host + path
-    if (!tips.has(key)) tips.set(key, mainTip(host, path))
-    const tip = await tips.get(key)
-    if (tip === sha) return true
-    // Compare immutable IDs. A candidate is an ancestor iff it is its
-    // own merge base with main. Neither a tag named main nor a PR suffices.
+    if (!tips.has(key)) tips.set(key, defaultTip(host, path))
+    const {branch, tip} = await tips.get(key)
+    if (tip === sha) return {branch, reachable: true}
+    // Compare immutable IDs. An ancestor is its own merge base with the tip.
     const comparison = await get(host, path + '/compare/' + sha + '...' + tip + '?per_page=1')
     const mergeBase = comparison.merge_base_commit.sha
     if (comparison.base_commit.sha !== sha || !fullSha.test(mergeBase)) {
       throw new Error('Invalid comparison')
     }
-    return mergeBase === sha
+    return {branch, reachable: mergeBase === sha}
   }
 }
 

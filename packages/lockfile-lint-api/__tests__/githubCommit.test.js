@@ -7,7 +7,8 @@ const {ValidateGitHubCommit} = require('..')
 const {configuration, requestJson, createVerifier} = require('../src/common/GitHubClient')
 const tip = 'b'.repeat(40)
 const pin = 'a'.repeat(40)
-const ref = {ref: 'refs/heads/main', object: {type: 'commit', sha: tip}}
+const metadata = {default_branch: 'master'}
+const ref = {ref: 'refs/heads/master', object: {type: 'commit', sha: tip}}
 const origin = 'https://api.github.com/repos/org/repo'
 const source = {host: 'github.com', repository: 'org/repo', sha: pin}
 const dep = {name: 'tool', value: 'github:org/repo#' + pin}
@@ -66,6 +67,7 @@ test('branches, tags, short refs and missing pins fail locally without leaking s
 test('anonymous verification shares the tip and comparisons and spaces requests', async () => {
   const other = 'c'.repeat(40)
   https.get
+    .mockImplementationOnce(response(metadata))
     .mockImplementationOnce(response(ref))
     .mockImplementationOnce(response({base_commit: {sha: pin}, merge_base_commit: {sha: pin}}))
     .mockImplementationOnce(response({base_commit: {sha: other}, merge_base_commit: {sha: pin}}))
@@ -80,14 +82,16 @@ test('anonymous verification shares the tip and comparisons and spaces requests'
   await jest.advanceTimersByTimeAsync(999)
   expect(https.get).toHaveBeenCalledTimes(1)
   expect(https.get.mock.calls[0][1].headers.Authorization).toBeUndefined()
-  await jest.advanceTimersByTimeAsync(1001)
+  await jest.advanceTimersByTimeAsync(2001)
   expect(https.get.mock.calls.map(call => call[0])).toEqual([
-    origin + '/git/ref/heads/main',
+    origin,
+    origin + '/git/ref/heads/master',
     origin + '/compare/' + pin + '...' + tip + '?per_page=1',
     origin + '/compare/' + other + '...' + tip + '?per_page=1'
   ])
   const result = await promise
   expect(result.errors).toHaveLength(1)
+  expect(result.errors[0].message).toContain('refs/heads/master')
   expect(result.errors[0]).toMatchObject({code: 'UNREACHABLE', name: 'fork', sha: other})
 })
 
@@ -118,17 +122,26 @@ test('enterprise credentials stay on the configured server', async () => {
     {name: 'enterprise', value: 'https://git.corp/org/repo#' + tip},
     {name: 'public', value: 'org/repo#' + tip}
   ]
-  https.get.mockImplementation(response(ref))
+  https.get
+    .mockImplementationOnce(response(metadata))
+    .mockImplementationOnce(response(ref))
+    .mockImplementationOnce(response({default_branch: 'release/v1#stable'}))
+    .mockImplementationOnce(response({ref: 'refs/heads/release/v1#stable', object: ref.object}))
   const check = new ValidateGitHubCommit({sources, env})
   expect(JSON.stringify(check)).not.toContain('secret')
   const promise = check.validate()
-  await jest.advanceTimersByTimeAsync(1000)
+  await jest.advanceTimersByTimeAsync(3000)
   expect((await promise).type).toBe('success')
-  expect(https.get.mock.calls[0][0]).toBe(
-    'https://git.corp/api/v3/repos/org/repo/git/ref/heads/main'
-  )
+  expect(https.get.mock.calls.map(call => call[0])).toEqual([
+    'https://git.corp/api/v3/repos/org/repo',
+    'https://git.corp/api/v3/repos/org/repo/git/ref/heads/master',
+    origin,
+    origin + '/git/ref/heads/release/v1%23stable'
+  ])
   expect(https.get.mock.calls[0][1].headers.Authorization).toBe('Bearer secret')
-  expect(https.get.mock.calls[1][1].headers.Authorization).toBeUndefined()
+  expect(https.get.mock.calls[1][1].headers.Authorization).toBe('Bearer secret')
+  expect(https.get.mock.calls[2][1].headers.Authorization).toBeUndefined()
+  expect(https.get.mock.calls[3][1].headers.Authorization).toBeUndefined()
 })
 
 test('accepts Actions endpoints and rejects unsafe combinations', () => {
@@ -144,8 +157,11 @@ test('accepts Actions endpoints and rejects unsafe combinations', () => {
 test('malformed or mismatched responses fail closed', async () => {
   for (const data of [
     'bad json',
-    {ref: 'refs/tags/main'},
-    {ref: ref.ref, object: {type: 'commit', sha: 'abc'}}
+    {},
+    {default_branch: ''},
+    {default_branch: '../main'},
+    {default_branch: 'foo//bar'},
+    {default_branch: 'bad branch'}
   ]) {
     https.get.mockImplementationOnce(response(data))
     const result = await new ValidateGitHubCommit({sources: [dep], env: {}}).validate()
@@ -153,6 +169,7 @@ test('malformed or mismatched responses fail closed', async () => {
   }
   const request = jest
     .fn()
+    .mockResolvedValueOnce(metadata)
     .mockResolvedValueOnce(ref)
     .mockResolvedValueOnce({
       base_commit: {sha: tip},
@@ -160,7 +177,7 @@ test('malformed or mismatched responses fail closed', async () => {
     })
   const promise = createVerifier(configuration({}), request)(source)
   const assertion = expect(promise).rejects.toThrow('Invalid comparison')
-  await jest.advanceTimersByTimeAsync(1000)
+  await jest.advanceTimersByTimeAsync(2000)
   await assertion
 })
 
@@ -189,4 +206,28 @@ test('caps oversized GitHub responses', async () => {
   const assertion = expect(requestJson(origin)).rejects.toThrow('Response too large')
   await jest.advanceTimersByTimeAsync(0)
   await assertion
+})
+
+test.each([
+  {ref: 'refs/tags/master', object: ref.object},
+  {ref: 'refs/heads/main', object: ref.object},
+  {ref: ref.ref, object: {type: 'commit', sha: 'abc'}},
+  {ref: ref.ref, object: {type: 'tag', sha: tip}}
+])('rejects mismatched branch evidence %# without fallback', async data => {
+  https.get.mockImplementationOnce(response(metadata)).mockImplementationOnce(response(data))
+  const promise = new ValidateGitHubCommit({sources: [dep], env: {}}).validate()
+  await jest.advanceTimersByTimeAsync(1000)
+  expect((await promise).errors[0].code).toBe('UNVERIFIABLE')
+  expect(https.get).toHaveBeenCalledTimes(2)
+})
+
+test('caches missing metadata per repository within one run and refreshes on the next', async () => {
+  const sources = [dep, {name: 'another', value: 'Org/Repo#' + tip}]
+  const validator = new ValidateGitHubCommit({sources, env: {}})
+  https.get.mockImplementationOnce(response({}, 404)).mockImplementationOnce(response({}, 404))
+  for (let i = 0; i < 2; i++) {
+    const result = await validator.validate()
+    expect(result.errors.map(e => e.code)).toEqual(['UNVERIFIABLE', 'UNVERIFIABLE'])
+  }
+  expect(https.get).toHaveBeenCalledTimes(2)
 })

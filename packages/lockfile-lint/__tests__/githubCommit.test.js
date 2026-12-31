@@ -25,7 +25,7 @@ test('only checks declarations when explicitly enabled', () => {
   expect(result.status).toBe(1)
   expect(result.stderr).toContain('@example/setup')
   expect(result.stderr).toContain('example/upstream')
-  expect(result.stderr).toContain('refs/heads/main')
+  expect(result.stderr).toContain('Branch: repository default')
   expect(result.stderr).toContain('full commit SHA')
 })
 
