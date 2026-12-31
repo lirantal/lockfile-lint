@@ -61,9 +61,13 @@ before committing. Check your registry configuration separately.
 Strict integrity requires a complete SHA-512 digest for registry packages,
 tarballs (including local archives) and binaries. Typed local directories and
 Git repositories pinned to a full commit are exempt. For projects that allow
-local directories, use `--allowed-schemes https: file:` instead of `--validate-https`.
-Unsupported versions, duplicate keys, multiple YAML documents and unsupported
-resolution types cause a parsing error and exit code 1.
+local directories or local Git repositories, use `--allowed-schemes https: file:`.
+The `--validate-https` policy rejects both kinds of `file:` sources.
+
+The CLI parses a lockfile only when a validation policy is enabled through
+flags or configuration. With a policy enabled, unsupported versions, duplicate
+keys, multiple YAML documents and unsupported resolution types cause a
+parsing error and exit code 1.
 
 # Example
 
@@ -121,8 +125,8 @@ lockfile-lint --path yarn.lock --allowed-hosts yarn --allowed-urls https://githu
 # Strict integrity validation
 
 Use `--validate-integrity-strict` to require a complete, base64-encoded SHA-512
-digest for each dependency in npm lockfiles (versions 1, 2 and 3), pnpm v9 or Yarn Classic
-lockfiles:
+digest for each dependency in npm lockfiles (versions 1, 2 and 3), pnpm lockfile
+format 9.x or Yarn Classic lockfiles:
 
 ```bash
 lockfile-lint --path package-lock.json --validate-integrity-strict

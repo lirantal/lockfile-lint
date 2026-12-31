@@ -58,8 +58,9 @@ if (integrity.errors.length || hosts.errors.length || hosts.skippedImplicitRegis
 
 The result has `format: 'pnpm'` and a map keyed by the original package IDs.
 Pass the parsed entries directly to validators to preserve source metadata.
-Typed Git URLs include the 40-character commit fragment. Local directories
-use `file:`. Both are exempt from strict integrity. Tarballs and binaries
+Typed Git URLs, including local `file:` repositories, include the 40-character
+commit fragment. Local directories use `file:`. Both are exempt from strict integrity.
+Tarballs and binaries
 require a complete SHA-512 digest in strict mode.
 
 Registry entries without a recorded tarball have `implicitRegistry: true` and
@@ -71,8 +72,9 @@ any skip as a failure. Host and URL `validateSingle` return false for these entr
 ## Validators
 
 `ValidateIntegrity.validate({integrityStrict: true})` requires a complete
-base64-encoded SHA-512 digest for dependencies in npm v1-v3, pnpm v9 and Yarn Classic
-lockfiles. The default validation still only checks the hash type when present.
+base64-encoded SHA-512 digest for dependencies in npm v1-v3, pnpm lockfile
+format 9.x and Yarn Classic lockfiles. Default validation checks
+the hash type only when present.
 For example:
 
 ```js
