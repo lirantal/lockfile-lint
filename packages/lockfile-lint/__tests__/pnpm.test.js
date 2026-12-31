@@ -87,3 +87,23 @@ test('counts skipped packages once per file across URL validators', () => {
   expect(result.skippedImplicitRegistries).toBe(1)
   expect(result.validatorSuccesses).toBe(2)
 })
+
+test('an invalid directory URL cannot pass HTTPS validation', () => {
+  const result = run(registry + `  local@file:lib:
+    resolution: {type: directory, directory: "//["}
+`, ['--validate-https'])
+  expect(result.status).toBe(1)
+  expect(result.stderr).toContain('Unable to parse pnpm lockfile')
+})
+
+test('local Git sources respect the selected URL policy', () => {
+  const text = `lockfileVersion: '9.0'
+packages:
+  demo@git+file:///repo:
+    resolution: {type: git, repo: file:///repo, commit: '0123456789012345678901234567890123456789'}
+`
+  expect(run(text, ['--allowed-schemes', 'file:', '--validate-integrity-strict']).status).toBe(0)
+  const result = run(text, ['--validate-https'])
+  expect(result.status).toBe(1)
+  expect(result.stderr).toContain('invalid protocol')
+})

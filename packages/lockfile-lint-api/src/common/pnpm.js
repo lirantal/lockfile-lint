@@ -58,10 +58,10 @@ function normalize (id, entry) {
     metadata.resolved = sourceUrl(url, ['https:', 'http:'])
     kind = 'binary'
   } else if (type === 'directory' && typeof directory === 'string' && directory.trim()) {
-    metadata.resolved = `file:${directory}`
+    metadata.resolved = sourceUrl(`file:${directory}`, ['file:'])
     kind = 'directory'
   } else if (type === 'git' && typeof commit === 'string' && /^[a-f0-9]{40}$/i.test(commit)) {
-    const remote = sourceUrl(repo, ['git:', 'ssh:', 'https:', 'http:', 'git+https:', 'git+ssh:'])
+    const remote = sourceUrl(repo, ['file:', 'git:', 'ssh:', 'https:', 'http:', 'git+https:', 'git+ssh:'])
     if (remote.includes('#')) throw new Error(`Conflicting Git reference for ${id}`)
     metadata.resolved = `${remote}#${commit}`
     kind = 'git'
@@ -76,13 +76,16 @@ module.exports = function parsePnpm (text) {
   if (typeof lockfile.lockfileVersion !== 'string' || !/^9\.\d+$/.test(lockfile.lockfileVersion)) {
     throw new Error('Unsupported pnpm lockfileVersion (expected 9.x)')
   }
-  const {packages = {}} = lockfile
-  if (lockfile.packages === undefined) mapping(lockfile.importers, 'importers')
-  if (lockfile.snapshots && Object.keys(lockfile.snapshots).length && !Object.keys(packages || {}).length) {
+  const {packages = {}, snapshots = {}} = lockfile
+  if (lockfile.packages === undefined || lockfile.importers !== undefined) {
+    mapping(lockfile.importers, 'importers')
+  }
+  const entries = Object.entries(mapping(packages, 'packages'))
+  if (Object.keys(mapping(snapshots, 'snapshots')).length && !entries.length) {
     throw new Error('Missing pnpm packages for snapshots')
   }
   const object = Object.create(null)
-  for (const [id, entry] of Object.entries(mapping(packages, 'packages'))) {
+  for (const [id, entry] of entries) {
     // eslint-disable-next-line security/detect-object-injection -- null-prototype map
     object[id] = normalize(id, entry)
   }

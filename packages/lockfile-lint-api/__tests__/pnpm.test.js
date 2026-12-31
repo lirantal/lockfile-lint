@@ -89,6 +89,7 @@ describe('pnpm resolution policies', () => {
   const commit = 'a'.repeat(40)
   test.each([
     ['{type: directory, directory: ../lib}', 'file:../lib', true],
+    [`{type: git, repo: file:///repo, commit: ${commit}}`, `file:///repo#${commit}`, true],
     [`{type: git, repo: git+ssh://git@example.org/demo, commit: ${commit}}`, `git+ssh://git@example.org/demo#${commit}`, true],
     ['{type: binary, url: "https://example.org/bin"}', 'https://example.org/bin', false],
     ['{tarball: "file:archive"}', 'file:archive', false],
@@ -104,6 +105,7 @@ describe('pnpm resolution policies', () => {
     '{tarball: "ftp://example.org/a"}', '{tarball: "git+ssh:foo"}',
     '{type: git, repo: "https://example.org/repo#main", commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}',
     '{type: git, repo: "https://example.org/repo", commit: main}',
+    '{type: directory, directory: "//["}',
     '{type: binary, url: []}', '{type: directory, directory: ""}', '{<<: {integrity: sha512-x}}'
   ])('rejects ambiguous sources %s', resolution => {
     expect(() => entry(resolution)).toThrow(ParsingError)
@@ -119,4 +121,17 @@ describe('pnpm resolution policies', () => {
 test('rejects truncated lockfiles and orphan snapshots', () => {
   expect(() => parse('lockfileVersion: 9.0')).toThrow(ParsingError)
   expect(() => parse('lockfileVersion: 9.0\npackages: {}\nsnapshots: {demo@1: {}}')).toThrow(ParsingError)
+})
+
+test.each(['[]', 'null', 'invalid', ''])('rejects non-mapping snapshots (%s) with valid packages', value => {
+  const text = `lockfileVersion: 9.0
+packages:
+  demo@1.0.0:
+    resolution: {integrity: sha512-demo}
+snapshots: ${value}`
+  expect(() => parse(text)).toThrow(ParsingError)
+})
+
+test('validates importers even when a package table exists', () => {
+  expect(() => parse('lockfileVersion: 9.0\npackages: {}\nimporters: []')).toThrow(ParsingError)
 })
