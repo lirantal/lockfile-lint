@@ -165,7 +165,7 @@ The following lockfile validators are supported
 | ValidateHost         | validates a whitelist of allowed hosts to be used for resources in the lockfile | ✅          |
 | ValidatePackageNames | validates that the resolved URL matches the package name                        | ✅          |
 | ValidateScheme       | validates a whitelist of allowed URI schemes to be used for hosts               | ✅          |
-| ValidateGitHubCommit | checks GitHub pins against main history through REST or synchronous evidence | ✅ |
+| ValidateGitHubCommit | checks GitHub pins against default branch history through REST or synchronous evidence | ✅ |
 | ValidateIntegrity    | validates that the integrity hash type is sha512                                | ✅          |
 
 **NOTE:** package entries without a `resolved` field (for example, those installed from the local filesystem) are skipped by resolved-URL checks. GitHub verification also reads declarations.
@@ -200,15 +200,17 @@ to the constructor for anonymous public defaults. See [CLI configuration](https:
 for endpoints, request limits and coverage.
 
 `validateSync(lookup)` performs no network I/O. Supply a synchronous function
-backed by trusted, fresh evidence for the exact repository and `refs/heads/main`.
+backed by trusted, fresh evidence for the exact repository and its current default branch.
+Refresh the evidence when the branch name or tip changes.
 Return `true` for the tip or an ancestor, `false` for a proven non-ancestor and
 `undefined` for missing evidence. A cache of known commit IDs alone is insufficient.
-Keys use lowercase hosts, repositories and SHAs. Both paths return the usual
+Keys use lowercase hosts (including any configured Enterprise port), repositories and SHAs. Both paths return the usual
 result shape (a promise for online checks). Errors include `name`, `host`,
 `repository`, `sha`, `message` and one of these codes.
 
+- `INVALID_PORT` means the source port does not match the trusted endpoint.
 - `UNPINNED` means a recognized source lacks a usable full SHA.
-- `UNREACHABLE` means the pin is outside main history.
+- `UNREACHABLE` means the pin is outside the default branch history.
 - `UNVERIFIABLE` means ancestry could not be established, including failed lookups.
 
 ## Success and failures

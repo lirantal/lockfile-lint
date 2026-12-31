@@ -77,7 +77,7 @@ You can use `lockfile-lint` as a standalone CLI tool, or as an API library using
 ## Verify GitHub dependencies before installation
 
 For projects that allow GitHub dependencies, opt in to checking full commit
-pins against the declared repository's literal `main` history.
+pins against the declared repository's default branch history.
 
 ```sh
 lockfile-lint --path package-lock.json --validate-github-commits
@@ -85,7 +85,7 @@ lockfile-lint --path package-lock.json --validate-github-commits
 
 Use a trusted installation of the CLI. This sends repository names and SHAs
 to the GitHub API. Public checks work anonymously. Branches, tags, missing
-evidence and commits outside main fail the check. Existing policies remain
+evidence and commits outside the default branch fail the check. Existing policies remain
 offline by default. See [configuration and migration](./packages/lockfile-lint/README.md#github-commit-verification)
 and [the investigation and limitations](./docs/github-commit-verification.md).
 

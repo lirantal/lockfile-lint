@@ -57,14 +57,18 @@ node packages/lockfile-lint/bin/lockfile-lint.js --path "$fixture" --allowed-hos
 
 ## Decision and evidence required
 
-Use the literal upstream `refs/heads/main`. A repository with only `master`, a
-different default branch, a tag named `main`, another branch or a pull request
-cannot satisfy this policy on that evidence alone. A GitHub commit lookup, a
+Use the branch GitHub identifies as the upstream default, including `master`
+or a custom name. A tag with the same name, another branch or a pull request
+alone cannot establish ancestry. A GitHub commit lookup, a
 signature, a full SHA and successful download each answer different questions.
 
 1. Require a 40-hex pin for each recognized GitHub source, including declarations.
-2. [Read the exact main ref](https://docs.github.com/en/rest/git/refs#get-a-reference)
-   once per host and repository. Check the ref name and object type. Save its tip SHA.
+2. Read `default_branch` from [repository metadata](https://docs.github.com/en/rest/repos/repos#get-a-repository).
+   [Read the exact branch ref](https://docs.github.com/en/rest/git/refs#get-a-reference)
+   under `refs/heads/`, preserving slash-separated names. Check the returned name
+   and object type. Cache the branch and tip SHA together per host and repository
+   for this validation, including failed lookups. The next run refreshes them.
+   Missing metadata fails verification without guessing a branch.
 3. Accept equality. Otherwise [compare](https://docs.github.com/en/rest/commits/commits#compare-two-commits)
    `candidate...tip` with immutable IDs. Require the returned base to match the
    candidate. The candidate is an ancestor exactly when the merge base equals it.
@@ -87,11 +91,11 @@ for public repositories and use credentials for private repositories.
   expose sources missing from it, registry payload contents or arbitrary script downloads.
 - Ancestry includes direct pushes and all parents of real merges. It cannot prove
   review, authorship, signature validity, repository ownership or code safety.
-  A declared attacker-owned repository can have its own `main`. Keep host and
+  A declared attacker-owned repository can have its own default branch. Keep host and
   exact source restrictions where appropriate. Teams that forbid Git should
   retain that policy.
 - Squash merges, rebases, deleted branches and force pushes can leave legitimate
-  original SHAs outside main. Pin the integrated SHA. Results describe the tip
+  original SHAs outside the default branch. Pin the integrated SHA. Results describe the tip
   observed during that run. A tag pointing to a valid ancestor still fails as
   a dependency specifier because tags can move.
 - Coverage is limited to recognized sources in npm and Yarn lockfiles. npm's
@@ -108,8 +112,9 @@ for public repositories and use credentials for private repositories.
   [verification tests](../packages/lockfile-lint-api/__tests__/githubCommit.test.js)
   and [CLI regressions](../packages/lockfile-lint/__tests__/githubCommit.test.js).
   A separate anonymous smoke check verified the known ancestor `4aa803a`
-  against this repository's main tip `2ffd696`. Enterprise behavior was tested
-  with simulated responses.
+  against this repository's main tip `2ffd696`. Live default branch checks
+  accepted `octocat/Hello-World`'s `master` tip and rejected feature commit
+  `ce7420d` outside this repository's `main`. Enterprise tests simulated HTTP responses.
 
 See [CLI configuration](../packages/lockfile-lint/README.md#github-commit-verification)
 and [API usage](../packages/lockfile-lint-api/README.md#github-commit-verification).
