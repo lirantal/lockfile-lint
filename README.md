@@ -90,9 +90,15 @@ When you whitelist all hosts from npmjs, yarnpkg, github or other registries you
 
 ## What about pnpm support?
 
-pnpm doesn't maintain the tarball source of an npm package so unlike yarn, and npm, there's no way to inject an attacker-controlled malicious source file in `pnpm-lock.yaml`. Other vectors that were explored were to inject new packages into the lockfile (that aren't in `package.json`) yet pnpm isn't prone to these malicious attempts and would not install them.
+Use the CLI or API with pnpm lockfile format 9.x.
 
-If you have witnessed a possible attack vector on pnpm's lockfile, please open an issue with reproducible steps.
+```bash
+npx lockfile-lint --path pnpm-lock.yaml --validate-integrity-strict --validate-https --allowed-hosts npm
+```
+
+pnpm often records only a digest for registry packages. Integrity checks still apply.
+URL policies check explicit sources and report how many packages lack a registry URL.
+See the [CLI guide](./packages/lockfile-lint/README.md#pnpm) for how to include tarball URLs.
 
 ## How is this different from `npm audit`?
 

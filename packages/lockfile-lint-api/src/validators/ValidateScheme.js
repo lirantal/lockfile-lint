@@ -1,5 +1,6 @@
 'use strict'
 
+const hasExplicitSource = require('../common/hasExplicitSource')
 module.exports = class ValidateProtocol {
   constructor ({packages} = {}) {
     if (typeof packages !== 'object') {
@@ -20,7 +21,7 @@ module.exports = class ValidateProtocol {
     }
 
     for (const [packageName, packageMetadata] of Object.entries(this.packages)) {
-      if (!('resolved' in packageMetadata)) {
+      if (!hasExplicitSource(packageMetadata, validationResult)) {
         continue
       }
 

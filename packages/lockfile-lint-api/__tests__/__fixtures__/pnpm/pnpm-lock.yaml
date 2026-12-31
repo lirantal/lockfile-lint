@@ -1,0 +1,26 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+  .:
+    dependencies:
+      alias:
+        specifier: npm:@scope/demo@1.0.0
+        version: '@scope/demo@1.0.0'
+
+packages:
+  '@scope/demo@1.0.0':
+    resolution: {integrity: sha512-27so3/jr59N4nreJqFs5t0yhgVCP358QQpz7b+6CRi2tpF2SPaW7VNK/IGT93hvM3ncy0ZEjD58sjZnUcXIBHg==}
+  other@2.0.0:
+    resolution:
+      tarball: http://mirror.example.org/other.tgz
+      integrity: sha1-legacy
+
+snapshots:
+  '@scope/demo@1.0.0':
+    dependencies:
+      other: 2.0.0
+  other@2.0.0: {}

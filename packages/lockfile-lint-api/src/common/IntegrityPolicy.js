@@ -1,6 +1,7 @@
 'use strict'
 
 // Only ParseLockfile can supply bundle provenance; JSON/Yarn flags are untrusted.
+const PNPM_SOURCE = Symbol('pnpmSource')
 const VERIFIED_BUNDLE = Symbol('verifiedBundle')
 
 function normalizeSource (source) {
@@ -61,6 +62,12 @@ function isLocalDirectory (source) {
 }
 
 function isIntegrityExempt (packageMetadata, {allowBundle = true} = {}) {
+  // pnpm identifies the source explicitly. A tarball must still have a hash
+  // even if its URL resembles a pinned Git remote or local directory.
+  // eslint-disable-next-line security/detect-object-injection -- internal symbol
+  const kind = packageMetadata[PNPM_SOURCE]
+  if (kind) return kind === 'directory' || kind === 'git'
+
   const source = normalizeSource(packageMetadata.resolved || packageMetadata.version)
   if (
     ['git:', 'github:', 'gitlab:', 'bitbucket:', 'ssh:', 'git@'].some(prefix =>
@@ -106,4 +113,4 @@ function hasStrictIntegrity (packageMetadata) {
     })
 }
 
-module.exports = {VERIFIED_BUNDLE, isIntegrityExempt, hasStrictIntegrity}
+module.exports = {PNPM_SOURCE, VERIFIED_BUNDLE, isIntegrityExempt, hasStrictIntegrity}

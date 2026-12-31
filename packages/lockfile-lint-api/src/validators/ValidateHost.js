@@ -1,5 +1,6 @@
 'use strict'
 
+const hasExplicitSource = require('../common/hasExplicitSource')
 const {REGISTRY} = require('../common/constants')
 
 const noop = () => {}
@@ -24,7 +25,7 @@ module.exports = class ValidateHost {
     }
 
     for (const [packageName, packageMetadata] of Object.entries(this.packages)) {
-      if (!('resolved' in packageMetadata)) {
+      if (!hasExplicitSource(packageMetadata, validationResult)) {
         continue
       }
 
@@ -78,7 +79,7 @@ module.exports = class ValidateHost {
     const packageMetadata = this.packages[packageName]
 
     if (!('resolved' in packageMetadata)) {
-      return true
+      return packageMetadata.implicitRegistry !== true
     }
 
     const packageResolvedURL = new URL(packageMetadata.resolved)

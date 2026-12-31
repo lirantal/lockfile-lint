@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  Lint an npm or yarn lockfile to analyze and detect issues
+  Lint an npm, Yarn or pnpm lockfile to analyze and detect issues
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 
 # About
 
-Lints an npm or yarn lockfile to analyze and detect issues
+Lints an npm, Yarn or pnpm lockfile to analyze and detect issues
 
 # Install
 
@@ -31,7 +31,7 @@ npm install --save lockfile-lint-api
 `lockfile-lint-api` exposes a set of validator APIs that can be used for programmatic use-cases, such as being employed by other tools and programs if needed.
 
 To parse lockfile contents already in memory, pass `lockfileText` and specify
-the package manager as `lockfileType` (`npm` or `yarn`). Without a file path,
+the package manager as `lockfileType` (`npm`, `yarn` or `pnpm`). Without a file path,
 the parser cannot infer the lockfile type.
 
 ```js
@@ -39,11 +39,44 @@ const {ParseLockfile} = require('lockfile-lint-api')
 const result = new ParseLockfile({lockfileText: '{}', lockfileType: 'npm'}).parseSync()
 ```
 
+## pnpm
+
+The parser recognizes `pnpm-lock.yaml` or accepts `lockfileType: 'pnpm'` for
+text and custom paths. It reads the `packages` table in a single YAML document
+with lockfile format 9.x. Unsupported formats and ambiguous resolutions throw
+`ParsingError`. Importers and peer snapshots do not generate extra entries.
+
+```js
+const {ParseLockfile, ValidateHost, ValidateIntegrity} = require('lockfile-lint-api')
+const {object: packages, format} = new ParseLockfile({lockfilePath: 'pnpm-lock.yaml'}).parseSync()
+const integrity = new ValidateIntegrity({packages, format}).validate({integrityStrict: true})
+const hosts = new ValidateHost({packages}).validate(['npm'])
+if (integrity.errors.length || hosts.errors.length || hosts.skippedImplicitRegistries) {
+  throw new Error('Integrity or host policy failed or could not be verified')
+}
+```
+
+The result has `format: 'pnpm'` and a map keyed by the original package IDs.
+Pass the parsed entries directly to validators to preserve source metadata.
+Typed Git URLs, including local `file:` repositories, include the 40-character
+commit fragment. Local directories use `file:` with URL-encoded paths. For
+example, `../my lib ` becomes `file:../my%20lib%20` for exact URL checks.
+Both source types are exempt from strict integrity.
+Tarballs and binaries
+require a complete SHA-512 digest in strict mode.
+
+Registry entries without a recorded tarball have `implicitRegistry: true` and
+no `resolved` property. Host, HTTPS, scheme, URL and package-name validators
+return an optional `skippedImplicitRegistries` count alongside `type` and
+`errors`. A successful result may include skipped entries. The example treats
+any skip as a failure. Host and URL `validateSingle` return false for these entries.
+
 ## Validators
 
 `ValidateIntegrity.validate({integrityStrict: true})` requires a complete
-base64-encoded SHA-512 digest for dependencies in npm v1-v3 and Yarn Classic
-lockfiles. The default validation still only checks the hash type when present.
+base64-encoded SHA-512 digest for dependencies in npm v1-v3, pnpm lockfile
+format 9.x and Yarn Classic lockfiles. Default validation checks
+the hash type only when present.
 For example:
 
 ```js

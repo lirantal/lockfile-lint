@@ -40,7 +40,6 @@ async function run () {
 
   const isPrettyFormat = config.format === 'pretty'
 
-  const validators = []
   const supportedValidators = new Map([
     ['allowed-hosts', 'validateHosts'],
     ['validate-https', 'validateHttps'],
@@ -68,6 +67,7 @@ async function run () {
       console.log(`\nlockfile-lint scanning: ${lockfilePath}\n`)
     }
 
+    const validators = []
     for (const [commandArgument, commandValue] of Object.entries(config)) {
       /**
        * If we have both --allowed-urls and --allowed-hosts flags active
@@ -118,6 +118,7 @@ async function run () {
     }
 
     const {
+      skippedImplicitRegistries,
       validatorCount,
       validatorFailures,
       validatorSuccesses,
@@ -128,6 +129,12 @@ async function run () {
     debug(`total validator failures: ${validatorFailures}`)
     debug(`total validator successes: ${validatorSuccesses}`)
 
+    if (skippedImplicitRegistries) {
+      warn(
+        `pnpm URL checks skipped for ${skippedImplicitRegistries} package(s) with implicit registry URLs. Check your registry configuration separately.`
+      )
+    }
+
     if (validatorFailures !== 0) {
       error(
         validatorFailures === unsupportedFormatFailures
@@ -136,7 +143,7 @@ async function run () {
       )
       process.exit(1)
     } else {
-      success('No issues detected')
+      success(skippedImplicitRegistries ? 'No issues detected in the checks performed' : 'No issues detected')
     }
   }
 

@@ -20,6 +20,7 @@ const validatorFunctions = new Map([
 ])
 
 function runValidators ({type, path, validators} = {}) {
+  let skippedImplicitRegistries = 0
   let validatorCount = 0
   let validatorFailures = 0
   let validatorSuccesses = 0
@@ -46,6 +47,10 @@ function runValidators ({type, path, validators} = {}) {
       validatorOptions: validator.options
     })
 
+    // Each URL policy reports the same implicit packages for this file.
+    if (validationResult.skippedImplicitRegistries) {
+      skippedImplicitRegistries = validationResult.skippedImplicitRegistries
+    }
     if (validationResult.type === 'error') {
       validationResult.errors.forEach(validationError => {
         console.error(validationError.message)
@@ -59,6 +64,7 @@ function runValidators ({type, path, validators} = {}) {
   })
 
   return {
+    skippedImplicitRegistries,
     validatorCount,
     validatorFailures,
     validatorSuccesses,
