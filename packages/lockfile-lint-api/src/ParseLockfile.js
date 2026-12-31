@@ -8,6 +8,7 @@ const path = require('path')
 const yarnParseSyml = require('@yarnpkg/parsers').parseSyml
 const parsePnpm = require('./common/pnpm')
 const hash = require('object-hash')
+const collectSources = require('./common/DependencySources')
 const {VERIFIED_BUNDLE, hasStrictIntegrity, isIntegrityExempt} = require('./common/IntegrityPolicy')
 const {ParsingError, ERROR_MESSAGES} = require('./common/ParsingError')
 const {
@@ -114,7 +115,7 @@ class ParseLockfile {
    * Synchronously parses a lockfile
    * @return {object} parsed file
    */
-  parseSync () {
+  parseSync ({includeSources = false} = {}) {
     const lockfileParser = this.resolvePkgMgrForLockfile()
     if (!lockfileParser) {
       if (this.isLockfileTypeGiven()) {
@@ -139,7 +140,7 @@ class ParseLockfile {
       }
     }
 
-    return lockfileParser.call(this, file)
+    return lockfileParser.call(this, file, includeSources)
   }
 
   resolvePkgMgrForLockfile () {
@@ -181,13 +182,14 @@ class ParseLockfile {
     return lockfileResolverByFilename[baseFilename]
   }
 
-  parseYarnLockfile (lockfileBuffer) {
+  parseYarnLockfile (lockfileBuffer, includeSources) {
     let parsedFile
     try {
       parsedFile = yarnParseAndVerify(lockfileBuffer)
     } catch (error) {
       throw new ParsingError(PARSE_YARNLOCKFILE_FAILED, this.options.lockfilePath, error)
     }
+    if (includeSources) parsedFile.sources = collectSources(parsedFile.object)
     return parsedFile
   }
 
@@ -199,7 +201,8 @@ class ParseLockfile {
     }
   }
 
-  parseNpmLockfile (lockfileBuffer) {
+  parseNpmLockfile (lockfileBuffer, includeSources) {
+    let sources
     let flattenedDepTree
     try {
       const packageJsonParsed = JSON.parse(lockfileBuffer)
@@ -220,6 +223,9 @@ class ParseLockfile {
         npmDepsTree = packageJsonParsed.packages
       }
 
+      if (includeSources) {
+        sources = collectSources(npmDepsTree || {}, npmDepsTree === packageJsonParsed.packages)
+      }
       flattenedDepTree = npmDepsTree
         ? this._flattenNpmDepsTree(npmDepsTree, {}, npmDepsTree === packageJsonParsed.packages)
         : {}
@@ -227,10 +233,9 @@ class ParseLockfile {
       throw new ParsingError(PARSE_NPMLOCKFILE_FAILED, this.options.lockfilePath, error)
     }
 
-    return {
-      type: 'success',
-      object: flattenedDepTree
-    }
+    const result = {type: 'success', object: flattenedDepTree}
+    if (includeSources) result.sources = sources
+    return result
   }
 
   _hasVerifiedBundler (packagePath, packages) {
