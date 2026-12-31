@@ -2,6 +2,7 @@
 'use strict'
 
 const ParseLockfile = require('../src/ParseLockfile')
+const ValidateHttps = require('../src/validators/ValidateHttps')
 const path = require('path')
 
 describe('ParseLockfile Yarn', () => {
@@ -81,6 +82,68 @@ ${JSON.stringify(descriptor)}:
         )
       }
     )
+  })
+
+  describe('Yarn v1 lockfiles that start with a local dependency', () => {
+    // Yarn v1 sorts entries by name and writes no "resolved" field for local directories.
+    const registryEntry = `
+ms@2.1.3:
+  version "2.1.3"
+  resolved "https://registry.yarnpkg.com/ms/-/ms-2.1.3.tgz#574c8138ce1d2b5861f0b44579dbadd60c6615b2"
+`
+    const parse = entries =>
+      new ParseLockfile({
+        lockfileText: `# yarn lockfile v1\n\n\n${entries}`,
+        lockfileType: 'yarn'
+      }).parseSync().object
+
+    it.each([
+      ['"aaa-local@file:../aaa-local"', 'version "1.0.0"'],
+      ['"aaa-local@link:../aaa-local"', 'version "0.0.0"\n  uid ""'],
+      ['aaa-local@../aaa-local', 'version "1.0.0"'],
+      ['"@scope/aaa-local@file:../aaa-local"', 'version "1.0.0"']
+    ])('parses a lockfile whose first entry is %s', (key, fields) => {
+      const packages = parse(`${key}:\n  ${fields}\n${registryEntry}`)
+
+      expect(Object.keys(packages)).toEqual([key.replace(/"/g, ''), 'ms@2.1.3'])
+    })
+
+    it('parses a lockfile with only local dependencies', () => {
+      const packages = parse('"aaa-local@file:../aaa-local":\n  version "1.0.0"\n')
+
+      expect(Object.keys(packages)).toEqual(['aaa-local@file:../aaa-local'])
+    })
+
+    // Yarn v1 does write "resolved" for archives, so one without it is not a directory.
+    it.each([
+      'aaa@1.0.0',
+      '"aaa@http://example.com/aaa.tgz"',
+      '"aaa@file:../aaa.tgz"',
+      'aaa@../aaa.tar.gz',
+      '"aaa@file:../aaa", "aaa@file:../aaa.TGZ"'
+    ])(
+      'still rejects a lockfile whose first entry is %s without a resolved field',
+      key => {
+        expect(() => parse(`${key}:\n  version "1.0.0"\n${registryEntry}`)).toThrowError(
+          'Unable to parse yarn lockfile'
+        )
+      }
+    )
+
+    it('still rejects a first entry that shares a local and a non-local selector', () => {
+      expect(() => parse('"aaa@file:../aaa", ms@2.1.3:\n  version "2.1.3"\n')).toThrowError(
+        'Unable to parse yarn lockfile'
+      )
+    })
+
+    it('still validates the entries that follow', () => {
+      const packages = parse(
+        `"aaa-local@file:../aaa-local":\n  version "1.0.0"\n${registryEntry.replace('https:', 'http:')}`
+      )
+      const result = new ValidateHttps({packages}).validate()
+
+      expect(result.errors.map(error => error.package)).toEqual(['ms@2.1.3'])
+    })
   })
 
   it('providing empty content for lockfileText throws an error', () => {
