@@ -98,7 +98,10 @@ for public repositories and use credentials for private repositories.
   original SHAs outside the default branch. Pin the integrated SHA. Results describe the tip
   observed during that run. A tag pointing to a valid ancestor still fails as
   a dependency specifier because tags can move.
-- Coverage is limited to recognized sources in npm and Yarn lockfiles. npm's
+- Coverage is limited to recognized sources in npm, Yarn and pnpm lockfiles.
+  For pnpm 9.x lockfile format, only explicit package resolutions are checked.
+  Importers and snapshots do not supply additional sources. Implicit registry
+  entries contribute to the skipped count. npm's
   nonempty `packages` table takes precedence over the legacy tree. Yarn selectors
   alone, nested protocols such as patches, mirrors, nonstandard URL forms,
   indirect redirects and Git hosts outside the configured scope can escape

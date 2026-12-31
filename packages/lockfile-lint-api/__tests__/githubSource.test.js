@@ -143,3 +143,25 @@ test('matches the normalized Enterprise authority and keeps SSH ports independen
   expect(lookup).toHaveBeenCalledWith(expect.objectContaining({host: 'git.corp:8443', sha}))
   expect(result.errors.map(e => e.code)).toEqual(Array(4).fill('INVALID_PORT'))
 })
+
+test('pnpm checks only the recorded resolution and counts implicit registries', () => {
+  const lockfileText = `lockfileVersion: '9.0'
+packages:
+  '@scope/demo@1.0.0':
+    resolution: {type: git, repo: 'https://github.com/org/demo.git', commit: '${sha}'}
+  other@2.0.0:
+    version: 'github:unrelated/repo#branch'
+    resolution: {integrity: sha512-example}
+`
+  const parser = new ParseLockfile({lockfileType: 'pnpm', lockfileText})
+  expect(parser.parseSync().sources).toBeUndefined()
+  const {sources} = parser.parseSync({includeSources: true})
+  const validator = new ValidateGitHubCommit({sources, env: {}})
+  const lookup = jest.fn(() => false)
+  const result = validator.validateSync(lookup)
+  expect(lookup).toHaveBeenCalledTimes(1)
+  expect(result.skippedImplicitRegistries).toBe(1)
+  expect(result.errors).toEqual([
+    expect.objectContaining({name: '@scope/demo', repository: 'org/demo', sha, code: 'UNREACHABLE'})
+  ])
+})

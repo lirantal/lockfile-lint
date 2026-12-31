@@ -196,9 +196,16 @@ class ParseLockfile {
     return parsedFile
   }
 
-  parsePnpmLockfile (lockfileBuffer) {
+  parsePnpmLockfile (lockfileBuffer, includeSources) {
     try {
-      return parsePnpm(lockfileBuffer)
+      const parsed = parsePnpm(lockfileBuffer)
+      if (includeSources) {
+        // Only the normalized resolution describes the pnpm download source.
+        parsed.sources = Object.entries(parsed.object).map(([name, metadata]) =>
+          metadata.implicitRegistry ? {name, implicitRegistry: true} : {name, value: metadata.resolved}
+        )
+      }
+      return parsed
     } catch (error) {
       throw new ParsingError(ERROR_MESSAGES.PARSE_PNPMLOCKFILE_FAILED, this.options.lockfilePath, error)
     }

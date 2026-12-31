@@ -66,7 +66,7 @@ Tarballs and binaries
 require a complete SHA-512 digest in strict mode.
 
 Registry entries without a recorded tarball have `implicitRegistry: true` and
-no `resolved` property. Host, HTTPS, scheme, URL and package-name validators
+no `resolved` property. Host, HTTPS, scheme, URL, GitHub commit and package-name validators
 return an optional `skippedImplicitRegistries` count alongside `type` and
 `errors`. A successful result may include skipped entries. The example treats
 any skip as a failure. Host and URL `validateSingle` return false for these entries.

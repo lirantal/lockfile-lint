@@ -15,7 +15,7 @@ function finding (source, code, reason, branch) {
   return {name, host, repository, sha, code, message}
 }
 
-function evaluate (sources, lookup) {
+function evaluate ({sources, skippedImplicitRegistries}, lookup) {
   const errors = []
   for (const source of sources) {
     if (source.invalidPort) {
@@ -53,7 +53,9 @@ function evaluate (sources, lookup) {
       errors.push(finding(source, 'UNVERIFIABLE', 'Could not verify GitHub commit' + detail))
     }
   }
-  return {type: errors.length ? 'error' : 'success', errors}
+  const result = {type: errors.length ? 'error' : 'success', errors}
+  if (skippedImplicitRegistries) result.skippedImplicitRegistries = skippedImplicitRegistries
+  return result
 }
 
 module.exports = class ValidateGitHubCommit {
@@ -62,7 +64,12 @@ module.exports = class ValidateGitHubCommit {
     const config = configuration(env)
     Object.defineProperty(this, 'config', {value: config})
     const unique = new Map()
-    for (const {name, value, berryLocator} of sources) {
+    this.skippedImplicitRegistries = 0
+    for (const {name, value, berryLocator, implicitRegistry} of sources) {
+      if (implicitRegistry === true && value === undefined) {
+        this.skippedImplicitRegistries++
+        continue
+      }
       const source = githubSource(value, this.config.server, berryLocator)
       if (!source) continue
       // Yarn keys can include credentials in the selector. Keep only the name.
@@ -78,7 +85,7 @@ module.exports = class ValidateGitHubCommit {
 
   validateSync (lookup) {
     if (typeof lookup !== 'function') throw new Error('A synchronous ancestry lookup is required')
-    return evaluate(this.sources, source => ({reachable: lookup(source)}))
+    return evaluate(this, source => ({reachable: lookup(source)}))
   }
 
   async validate () {
@@ -92,6 +99,6 @@ module.exports = class ValidateGitHubCommit {
         results.set(source.key, {error})
       }
     }
-    return evaluate(this.sources, source => results.get(source.key))
+    return evaluate(this, source => results.get(source.key))
   }
 }

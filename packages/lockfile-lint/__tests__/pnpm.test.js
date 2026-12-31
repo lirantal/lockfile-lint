@@ -75,9 +75,9 @@ test.each([
   expect(result.stdout).not.toContain('No issues detected')
 })
 
-test('counts skipped packages once per file across URL validators', () => {
+test('counts skipped packages once per file across URL validators', async () => {
   const {runValidators} = require('../src/main')
-  const result = runValidators({
+  const result = await runValidators({
     path: path.join(__dirname, '../../lockfile-lint-api/__tests__/__fixtures__/pnpm/pnpm-lock.yaml'),
     validators: [
       {name: 'validateHosts', values: ['mirror.example.org']},
@@ -106,4 +106,20 @@ packages:
   const result = run(text, ['--validate-https'])
   expect(result.status).toBe(1)
   expect(result.stderr).toContain('invalid protocol')
+})
+
+test('checks explicit GitHub sources and warns once about implicit pnpm registries', () => {
+  const result = run(registry + `  demo@1.0.0:
+    resolution: {tarball: "https://codeload.github.com/org/demo/tar.gz/release"}
+`, ['--validate-github-commits', '--validate-https'])
+  expect(result.status).toBe(1)
+  expect(result.stderr.match(/implicit registry URLs/g)).toHaveLength(1)
+  expect(result.stderr).toContain('full commit SHA')
+  expect(result.stderr).toContain('github.com/org/demo')
+})
+
+test('GitHub checks alone preserve the pnpm implicit registry warning', () => {
+  const result = run(registry, ['--validate-github-commits'])
+  expect(result.status).toBe(0)
+  expect(result.stderr).toContain('skipped for 1 package')
 })

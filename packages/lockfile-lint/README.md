@@ -211,7 +211,10 @@ optional declarations even when a resolved pin exists. GitHub identifies the def
 `main`, `master` or a custom name. Missing branch metadata fails verification. A squash merge may require a new pin. Ancestry alone
 cannot establish review, code safety or which repositories you should trust.
 
-The check covers npm lockfiles and shrinkwrap, Yarn Classic and Berry.
+The check covers npm lockfiles and shrinkwrap, Yarn Classic and Berry, and
+explicit package resolutions in pnpm lockfiles (format 9.x). For pnpm, Git
+resolutions use their recorded repository and commit. Registry entries without
+a URL produce the usual skipped-package warning.
 Recognized forms include `github:owner/repo#SHA`, `owner/repo#SHA`, Git HTTPS
 and SSH URLs, Berry `#commit=SHA` and common GitHub archive and codeload paths.
 Only Berry resolution locators interpret `#commit=SHA`. npm and Yarn Classic
