@@ -1,0 +1,145 @@
+'use strict'
+
+const https = require('https')
+const {EventEmitter} = require('events')
+const {PassThrough} = require('stream')
+const {ValidateGitHubCommit} = require('..')
+const {configuration, requestJson, createVerifier} = require('../src/common/GitHubClient')
+const tip = 'b'.repeat(40)
+const pin = 'a'.repeat(40)
+const ref = {ref: 'refs/heads/main', object: {type: 'commit', sha: tip}}
+const origin = 'https://api.github.com/repos/org/repo'
+const source = {host: 'github.com', repository: 'org/repo', sha: pin}
+const dep = {name: 'tool', value: 'github:org/repo#' + pin}
+
+function response (body, statusCode = 200) {
+  return (url, options, callback) => {
+    const req = new EventEmitter()
+    const res = new PassThrough()
+    res.statusCode = statusCode
+    res.on('close', () => req.emit('close'))
+    callback(res)
+    res.end(typeof body === 'string' ? body : JSON.stringify(body))
+    return req
+  }
+}
+
+beforeEach(() => {
+  jest.useFakeTimers()
+  jest.spyOn(https, 'get').mockImplementation(() => { throw new Error('Unexpected network request') })
+})
+afterEach(() => {
+  jest.restoreAllMocks()
+  jest.useRealTimers()
+})
+
+test('sync and async are explicit and missing evidence fails closed', () => {
+  expect(() => new ValidateGitHubCommit()).toThrow('includeSources')
+  const check = new ValidateGitHubCommit({sources: [dep], env: {}})
+  expect(() => check.validateSync()).toThrow('lookup')
+  expect(check.validateSync(() => true).type).toBe('success')
+  expect(check.validateSync(() => false).errors[0].code).toBe('UNREACHABLE')
+  expect(check.validateSync(() => undefined).errors[0].code).toBe('UNVERIFIABLE')
+  expect(check.validateSync(() => { throw new Error('secret') }).errors[0].message).not.toContain('secret')
+  expect(https.get).not.toHaveBeenCalled()
+})
+
+test('branches, tags, short refs and missing pins fail locally without leaking selectors', async () => {
+  const sources = ['main', 'v2', 'abcdef0', ''].map((ref, i) => ({
+    name: '@scope/pkg' + i + '@https://secret@github.com/org/repo',
+    value: 'github:org/repo#' + ref
+  }))
+  sources.push({name: 'registry', value: 'https://registry.npmjs.org/pkg/-/pkg.tgz'})
+  const result = await new ValidateGitHubCommit({sources, env: {}}).validate()
+  expect(result.errors.map(error => error.code)).toEqual(Array(4).fill('UNPINNED'))
+  expect(result.errors[0].name).toBe('@scope/pkg0')
+  expect(JSON.stringify(result)).not.toContain('secret')
+  expect(https.get).not.toHaveBeenCalled()
+})
+
+test('anonymous verification shares the tip and comparisons and spaces requests', async () => {
+  const other = 'c'.repeat(40)
+  https.get.mockImplementationOnce(response(ref))
+    .mockImplementationOnce(response({base_commit: {sha: pin}, merge_base_commit: {sha: pin}}))
+    .mockImplementationOnce(response({base_commit: {sha: other}, merge_base_commit: {sha: pin}}))
+  const sources = [dep, dep, {name: 'alias', value: dep.value},
+    {name: 'tip', value: 'org/repo#' + tip}, {name: 'fork', value: 'org/repo#' + other}]
+  const promise = new ValidateGitHubCommit({sources, env: {}}).validate()
+  await jest.advanceTimersByTimeAsync(999)
+  expect(https.get).toHaveBeenCalledTimes(1)
+  expect(https.get.mock.calls[0][1].headers.Authorization).toBeUndefined()
+  await jest.advanceTimersByTimeAsync(1001)
+  expect(https.get.mock.calls.map(call => call[0])).toEqual([
+    origin + '/git/ref/heads/main',
+    origin + '/compare/' + pin + '...' + tip + '?per_page=1',
+    origin + '/compare/' + other + '...' + tip + '?per_page=1'
+  ])
+  const result = await promise
+  expect(result.errors).toHaveLength(1)
+  expect(result.errors[0]).toMatchObject({code: 'UNREACHABLE', name: 'fork', sha: other})
+})
+
+test.each([301, 401, 403, 404, 429, 500])('HTTP %i cannot verify ancestry', async status => {
+  https.get.mockImplementationOnce(response({}, status))
+  const result = await new ValidateGitHubCommit({sources: [dep], env: {GITHUB_TOKEN: 'secret'}}).validate()
+  expect(https.get).toHaveBeenCalledTimes(1)
+  expect(https.get.mock.calls[0][1].headers.Authorization).toBe('Bearer secret')
+  expect(result.errors[0].code).toBe('UNVERIFIABLE')
+  expect(result.errors[0].message).toContain('HTTP ' + status)
+  expect(JSON.stringify(result)).not.toContain('secret')
+})
+
+test('stops after rate limiting across repositories', async () => {
+  https.get.mockImplementationOnce(response({}, 429))
+  const sources = [dep, {name: 'two', value: 'other/project#' + tip}]
+  const result = await new ValidateGitHubCommit({sources, env: {}}).validate()
+  expect(result.errors).toHaveLength(2)
+  expect(https.get).toHaveBeenCalledTimes(1)
+})
+
+test('enterprise credentials stay on the configured server', async () => {
+  const env = {GITHUB_SERVER_URL: 'https://git.corp/', GITHUB_TOKEN: 'secret'}
+  const sources = [{name: 'enterprise', value: 'https://git.corp/org/repo#' + tip},
+    {name: 'public', value: 'org/repo#' + tip}]
+  https.get.mockImplementation(response(ref))
+  const check = new ValidateGitHubCommit({sources, env})
+  expect(JSON.stringify(check)).not.toContain('secret')
+  const promise = check.validate()
+  await jest.advanceTimersByTimeAsync(1000)
+  expect((await promise).type).toBe('success')
+  expect(https.get.mock.calls[0][0]).toBe('https://git.corp/api/v3/repos/org/repo/git/ref/heads/main')
+  expect(https.get.mock.calls[0][1].headers.Authorization).toBe('Bearer secret')
+  expect(https.get.mock.calls[1][1].headers.Authorization).toBeUndefined()
+})
+
+test('accepts Actions endpoints and rejects unsafe combinations', () => {
+  const api = 'https://git.corp/api/v3'
+  expect(configuration({GITHUB_API_URL: api}).server).toBe('git.corp')
+  expect(configuration({GITHUB_API_URL: 'https://api.github.com'}).server).toBe('github.com')
+  expect(() => configuration({GITHUB_SERVER_URL: 'http://git.corp'})).toThrow('HTTPS')
+  expect(() => configuration({GITHUB_SERVER_URL: 'https://github.com', GITHUB_API_URL: api})).toThrow('Inconsistent')
+})
+
+test('malformed or mismatched responses fail closed', async () => {
+  for (const data of ['bad json', {ref: 'refs/tags/main'}, {ref: ref.ref, object: {type: 'commit', sha: 'abc'}}]) {
+    https.get.mockImplementationOnce(response(data))
+    const result = await new ValidateGitHubCommit({sources: [dep], env: {}}).validate()
+    expect(result.errors[0].code).toBe('UNVERIFIABLE')
+  }
+  const request = jest.fn().mockResolvedValueOnce(ref).mockResolvedValueOnce({
+    base_commit: {sha: tip}, merge_base_commit: {sha: pin}
+  })
+  const promise = createVerifier(configuration({}), request)(source)
+  const assertion = expect(promise).rejects.toThrow('Invalid comparison')
+  await jest.advanceTimersByTimeAsync(1000)
+  await assertion
+})
+
+test('times out an unresponsive endpoint', async () => {
+  const req = new EventEmitter()
+  req.destroy = error => req.emit('error', error)
+  https.get.mockReturnValueOnce(req)
+  const assertion = expect(requestJson(origin)).rejects.toThrow('Timeout')
+  await jest.advanceTimersByTimeAsync(10000)
+  await assertion
+})
