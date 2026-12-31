@@ -13,7 +13,12 @@ function run (cwd, ...flags) {
 }
 
 test('only checks declarations when explicitly enabled', () => {
-  const args = ['--path', '__tests__/fixtures/github-policy/package-lock.json', '--allowed-hosts', 'npm']
+  const args = [
+    '--path',
+    '__tests__/fixtures/github-policy/package-lock.json',
+    '--allowed-hosts',
+    'npm'
+  ]
   const cwd = path.join(__dirname, '..')
   expect(run(cwd, ...args).status).toBe(0)
   const result = run(cwd, ...args, '--validate-github-commits', '--format', 'plain')
@@ -31,14 +36,19 @@ test('supports config opt-in and CLI override', () => {
 
 test('awaits lookup failures alongside local validators', async () => {
   const validate = jest.spyOn(ValidateGitHubCommit.prototype, 'validate').mockResolvedValue({
-    type: 'error', errors: [{code: 'UNVERIFIABLE', message: 'unavailable'}]
+    type: 'error',
+    errors: [{code: 'UNVERIFIABLE', message: 'unavailable'}]
   })
   try {
     const result = await runValidators({
       path: path.join(fixture, 'package-lock.json'),
       validators: [{name: 'validateGithubCommits'}, {name: 'validateHttps'}]
     })
-    expect(result).toMatchObject({validatorFailures: 1, unverifiableFailures: 1, validatorSuccesses: 1})
+    expect(result).toMatchObject({
+      validatorFailures: 1,
+      unverifiableFailures: 1,
+      validatorSuccesses: 1
+    })
   } finally {
     validate.mockRestore()
   }

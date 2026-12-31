@@ -6,7 +6,8 @@ const {configuration, createVerifier} = require('../common/GitHubClient')
 function finding (source, code, reason) {
   const {name, host, repository, sha} = source
   const message = [
-    reason, '    Package: ' + name,
+    reason,
+    '    Package: ' + name,
     '    Repository: ' + host + '/' + (repository || '(invalid)'),
     '    Commit: ' + (sha || '(full SHA required)'),
     '    Branch: refs/heads/main'
@@ -18,7 +19,9 @@ function evaluate (sources, lookup) {
   const errors = []
   for (const source of sources) {
     if (!source.sha) {
-      errors.push(finding(source, 'UNPINNED', 'Expected a GitHub dependency pinned to a full commit SHA'))
+      errors.push(
+        finding(source, 'UNPINNED', 'Expected a GitHub dependency pinned to a full commit SHA')
+      )
       continue
     }
     let result
@@ -30,7 +33,10 @@ function evaluate (sources, lookup) {
     if (result === false) {
       errors.push(finding(source, 'UNREACHABLE', 'GitHub commit is outside upstream main history'))
     } else if (result !== true) {
-      const detail = result instanceof Error && /^HTTP [0-9]{3}$/.test(result.message) ? ' (' + result.message + ')' : ''
+      const detail =
+        result instanceof Error && /^HTTP [0-9]{3}$/.test(result.message)
+          ? ' (' + result.message + ')'
+          : ''
       errors.push(finding(source, 'UNVERIFIABLE', 'Could not verify GitHub commit' + detail))
     }
   }
@@ -47,7 +53,10 @@ module.exports = class ValidateGitHubCommit {
       const source = githubSource(value, this.config.server)
       if (!source) continue
       // Yarn keys can include credentials in the selector. Keep only the name.
-      const label = name.split('@', name.startsWith('@') ? 2 : 1).join('@').replace(/[^@a-z0-9._/-]/gi, '')
+      const label = name
+        .split('@', name.startsWith('@') ? 2 : 1)
+        .join('@')
+        .replace(/[^@a-z0-9._/-]/gi, '')
       const key = [source.host, source.repository, source.sha].join('/')
       unique.set(label + ':' + key, Object.assign({name: label, key}, source))
     }

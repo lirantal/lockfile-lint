@@ -5,9 +5,13 @@ const {githubSource} = require('../src/common/GitHubSource')
 const sha = 'a'.repeat(40)
 
 test.each([
-  'github:Org/Repo#', 'org/repo#', 'git+https://github.com/org/repo.git#',
-  'git@github.com:org/repo.git#', 'git+ssh://git@github.com/org/repo.git#',
-  'https://github.com/org/repo#commit=', 'https://codeload.github.com/org/repo/tar.gz/',
+  'github:Org/Repo#',
+  'org/repo#',
+  'git+https://github.com/org/repo.git#',
+  'git@github.com:org/repo.git#',
+  'git+ssh://git@github.com/org/repo.git#',
+  'https://github.com/org/repo#commit=',
+  'https://codeload.github.com/org/repo/tar.gz/',
   'https://github.com/org/repo/tarball/'
 ])('normalizes %s', prefix => {
   expect(githubSource(prefix + sha)).toEqual({host: 'github.com', repository: 'org/repo', sha})
@@ -31,7 +35,8 @@ test('preserves root and transitive declarations even without a resolved entry',
       packages: {
         '': {devDependencies: {tool: value}},
         'node_modules/parent': {
-          optionalDependencies: {payload: value}, resolved: 'https://registry.npmjs.org/parent'
+          optionalDependencies: {payload: value},
+          resolved: 'https://registry.npmjs.org/parent'
         }
       }
     })
@@ -56,10 +61,38 @@ test('captures nested v1 dependencies and requires', () => {
 })
 
 test.each([
-  '# yarn lockfile v1\n\n"pkg@1":\n  version "1"\n  resolved "https://github.com/org/repo.git#' + sha + '"',
-  '__metadata:\n  version: 6\n"pkg@1":\n  version: 1\n  resolution: "pkg@git+ssh://git@github.com/org/repo.git#commit=' + sha + '"'
+  '# yarn lockfile v1\n\n"pkg@1":\n  version "1"\n  resolved "https://github.com/org/repo.git#' +
+    sha +
+    '"',
+  '__metadata:\n  version: 6\n"pkg@1":\n  version: 1\n  resolution: "pkg@git+ssh://git@github.com/org/repo.git#commit=' +
+    sha +
+    '"'
 ])('captures resolved Yarn source %#', lockfileText => {
   const parser = new ParseLockfile({lockfileText, lockfileType: 'yarn'})
   const {sources} = parser.parseSync({includeSources: true})
   expect(githubSource(sources[0].value).sha).toBe(sha)
+})
+
+test.each([
+  ['https://api.github.com/repos/org/repo/tarball/', 'github.com'],
+  ['https://git.corp/api/v3/repos/org/repo/zipball/', 'git.corp'],
+  ['https://codeload.git.corp/org/repo/legacy.tar.gz/', 'git.corp'],
+  ['git+ssh://git@github.com:org/repo.git#', 'github.com']
+])('checks archive and SSH source %s', (prefix, host) => {
+  expect(githubSource(prefix + sha, 'git.corp')).toEqual({host, repository: 'org/repo', sha})
+})
+
+test('leaves relative paths and npm workspace links alone', () => {
+  expect(githubSource('./project')).toBeNull()
+  expect(githubSource('../project')).toBeNull()
+  const parser = new ParseLockfile({
+    lockfileType: 'npm',
+    lockfileText: JSON.stringify({
+      packages: {
+        'node_modules/app': {link: true, resolved: 'packages/app'},
+        'node_modules/missing': '1'
+      }
+    })
+  })
+  expect(parser.parseSync({includeSources: true}).sources).toEqual([])
 })

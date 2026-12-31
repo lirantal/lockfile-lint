@@ -26,7 +26,9 @@ function response (body, statusCode = 200) {
 
 beforeEach(() => {
   jest.useFakeTimers()
-  jest.spyOn(https, 'get').mockImplementation(() => { throw new Error('Unexpected network request') })
+  jest.spyOn(https, 'get').mockImplementation(() => {
+    throw new Error('Unexpected network request')
+  })
 })
 afterEach(() => {
   jest.restoreAllMocks()
@@ -40,7 +42,11 @@ test('sync and async are explicit and missing evidence fails closed', () => {
   expect(check.validateSync(() => true).type).toBe('success')
   expect(check.validateSync(() => false).errors[0].code).toBe('UNREACHABLE')
   expect(check.validateSync(() => undefined).errors[0].code).toBe('UNVERIFIABLE')
-  expect(check.validateSync(() => { throw new Error('secret') }).errors[0].message).not.toContain('secret')
+  expect(
+    check.validateSync(() => {
+      throw new Error('secret')
+    }).errors[0].message
+  ).not.toContain('secret')
   expect(https.get).not.toHaveBeenCalled()
 })
 
@@ -59,11 +65,17 @@ test('branches, tags, short refs and missing pins fail locally without leaking s
 
 test('anonymous verification shares the tip and comparisons and spaces requests', async () => {
   const other = 'c'.repeat(40)
-  https.get.mockImplementationOnce(response(ref))
+  https.get
+    .mockImplementationOnce(response(ref))
     .mockImplementationOnce(response({base_commit: {sha: pin}, merge_base_commit: {sha: pin}}))
     .mockImplementationOnce(response({base_commit: {sha: other}, merge_base_commit: {sha: pin}}))
-  const sources = [dep, dep, {name: 'alias', value: dep.value},
-    {name: 'tip', value: 'org/repo#' + tip}, {name: 'fork', value: 'org/repo#' + other}]
+  const sources = [
+    dep,
+    dep,
+    {name: 'alias', value: dep.value},
+    {name: 'tip', value: 'org/repo#' + tip},
+    {name: 'fork', value: 'org/repo#' + other}
+  ]
   const promise = new ValidateGitHubCommit({sources, env: {}}).validate()
   await jest.advanceTimersByTimeAsync(999)
   expect(https.get).toHaveBeenCalledTimes(1)
@@ -81,7 +93,10 @@ test('anonymous verification shares the tip and comparisons and spaces requests'
 
 test.each([301, 401, 403, 404, 429, 500])('HTTP %i cannot verify ancestry', async status => {
   https.get.mockImplementationOnce(response({}, status))
-  const result = await new ValidateGitHubCommit({sources: [dep], env: {GITHUB_TOKEN: 'secret'}}).validate()
+  const result = await new ValidateGitHubCommit({
+    sources: [dep],
+    env: {GITHUB_TOKEN: 'secret'}
+  }).validate()
   expect(https.get).toHaveBeenCalledTimes(1)
   expect(https.get.mock.calls[0][1].headers.Authorization).toBe('Bearer secret')
   expect(result.errors[0].code).toBe('UNVERIFIABLE')
@@ -99,15 +114,19 @@ test('stops after rate limiting across repositories', async () => {
 
 test('enterprise credentials stay on the configured server', async () => {
   const env = {GITHUB_SERVER_URL: 'https://git.corp/', GITHUB_TOKEN: 'secret'}
-  const sources = [{name: 'enterprise', value: 'https://git.corp/org/repo#' + tip},
-    {name: 'public', value: 'org/repo#' + tip}]
+  const sources = [
+    {name: 'enterprise', value: 'https://git.corp/org/repo#' + tip},
+    {name: 'public', value: 'org/repo#' + tip}
+  ]
   https.get.mockImplementation(response(ref))
   const check = new ValidateGitHubCommit({sources, env})
   expect(JSON.stringify(check)).not.toContain('secret')
   const promise = check.validate()
   await jest.advanceTimersByTimeAsync(1000)
   expect((await promise).type).toBe('success')
-  expect(https.get.mock.calls[0][0]).toBe('https://git.corp/api/v3/repos/org/repo/git/ref/heads/main')
+  expect(https.get.mock.calls[0][0]).toBe(
+    'https://git.corp/api/v3/repos/org/repo/git/ref/heads/main'
+  )
   expect(https.get.mock.calls[0][1].headers.Authorization).toBe('Bearer secret')
   expect(https.get.mock.calls[1][1].headers.Authorization).toBeUndefined()
 })
@@ -117,18 +136,28 @@ test('accepts Actions endpoints and rejects unsafe combinations', () => {
   expect(configuration({GITHUB_API_URL: api}).server).toBe('git.corp')
   expect(configuration({GITHUB_API_URL: 'https://api.github.com'}).server).toBe('github.com')
   expect(() => configuration({GITHUB_SERVER_URL: 'http://git.corp'})).toThrow('HTTPS')
-  expect(() => configuration({GITHUB_SERVER_URL: 'https://github.com', GITHUB_API_URL: api})).toThrow('Inconsistent')
+  expect(() =>
+    configuration({GITHUB_SERVER_URL: 'https://github.com', GITHUB_API_URL: api})
+  ).toThrow('Inconsistent')
 })
 
 test('malformed or mismatched responses fail closed', async () => {
-  for (const data of ['bad json', {ref: 'refs/tags/main'}, {ref: ref.ref, object: {type: 'commit', sha: 'abc'}}]) {
+  for (const data of [
+    'bad json',
+    {ref: 'refs/tags/main'},
+    {ref: ref.ref, object: {type: 'commit', sha: 'abc'}}
+  ]) {
     https.get.mockImplementationOnce(response(data))
     const result = await new ValidateGitHubCommit({sources: [dep], env: {}}).validate()
     expect(result.errors[0].code).toBe('UNVERIFIABLE')
   }
-  const request = jest.fn().mockResolvedValueOnce(ref).mockResolvedValueOnce({
-    base_commit: {sha: tip}, merge_base_commit: {sha: pin}
-  })
+  const request = jest
+    .fn()
+    .mockResolvedValueOnce(ref)
+    .mockResolvedValueOnce({
+      base_commit: {sha: tip},
+      merge_base_commit: {sha: pin}
+    })
   const promise = createVerifier(configuration({}), request)(source)
   const assertion = expect(promise).rejects.toThrow('Invalid comparison')
   await jest.advanceTimersByTimeAsync(1000)
@@ -141,5 +170,23 @@ test('times out an unresponsive endpoint', async () => {
   https.get.mockReturnValueOnce(req)
   const assertion = expect(requestJson(origin)).rejects.toThrow('Timeout')
   await jest.advanceTimersByTimeAsync(10000)
+  await assertion
+})
+
+test('rejects malformed GitHub paths without attempting to fetch them', async () => {
+  const sources = [
+    {name: 'invalid', value: 'github:org'},
+    {name: 'escaped', value: 'https://github.com/a/%2F#' + pin}
+  ]
+  const result = await new ValidateGitHubCommit({sources, env: {}}).validate()
+  expect(result.errors).toHaveLength(2)
+  expect(result.errors[0].message).toContain('(invalid)')
+  expect(https.get).not.toHaveBeenCalled()
+})
+
+test('caps oversized GitHub responses', async () => {
+  https.get.mockImplementationOnce(response('x'.repeat(8 * 1024 * 1024 + 1)))
+  const assertion = expect(requestJson(origin)).rejects.toThrow('Response too large')
+  await jest.advanceTimersByTimeAsync(0)
   await assertion
 })

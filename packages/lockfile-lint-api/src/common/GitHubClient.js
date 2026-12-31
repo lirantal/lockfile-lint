@@ -13,9 +13,12 @@ function endpoint (value) {
 
 function configuration ({GITHUB_SERVER_URL, GITHUB_API_URL, GITHUB_TOKEN}) {
   const api = GITHUB_API_URL && endpoint(GITHUB_API_URL)
-  const server = endpoint(GITHUB_SERVER_URL ||
-    (api && api.origin !== 'https://api.github.com' ? api.origin : 'https://github.com'))
-  const base = server.origin === 'https://github.com' ? 'https://api.github.com' : server.origin + '/api/v3'
+  const server = endpoint(
+    GITHUB_SERVER_URL ||
+      (api && api.origin !== 'https://api.github.com' ? api.origin : 'https://github.com')
+  )
+  const base =
+    server.origin === 'https://github.com' ? 'https://api.github.com' : server.origin + '/api/v3'
   if (server.pathname !== '/' || (api && api.href.replace(/\/$/, '') !== base)) {
     throw new Error('Inconsistent GITHUB_SERVER_URL and GITHUB_API_URL')
   }
@@ -77,7 +80,11 @@ function createVerifier ({server, base, token}, request = requestJson) {
 
   async function mainTip (host, path) {
     const data = await get(host, path + '/git/ref/heads/main')
-    if (data.ref !== 'refs/heads/main' || data.object.type !== 'commit' || !fullSha.test(data.object.sha)) {
+    if (
+      data.ref !== 'refs/heads/main' ||
+      data.object.type !== 'commit' ||
+      !fullSha.test(data.object.sha)
+    ) {
       throw new Error('Invalid main ref')
     }
     return data.object.sha

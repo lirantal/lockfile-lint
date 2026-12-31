@@ -113,6 +113,7 @@ class ParseLockfile {
 
   /**
    * Synchronously parses a lockfile
+   * @param {{includeSources?: boolean}} [options] Include raw source declarations and resolutions.
    * @return {object} parsed file
    */
   parseSync ({includeSources = false} = {}) {

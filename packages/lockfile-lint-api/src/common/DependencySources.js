@@ -7,13 +7,17 @@ function collectSources (entries, npmTable = false, sources = []) {
     if (!metadata || typeof metadata !== 'object') continue
     const name = npmTable ? key.split('node_modules/').pop() : key
     // npm workspace links can have a relative path like packages/app.
-    const resolved = metadata.link === true && !/[:#]/.test(metadata.resolved) ? null : metadata.resolved
+    const resolved =
+      metadata.link === true && !/[:#]/.test(metadata.resolved) ? null : metadata.resolved
     for (const value of [resolved, metadata.version, metadata.from]) {
       if (typeof value === 'string') sources.push({name, value})
     }
     for (const declarations of [
-      metadata.dependencies, metadata.optionalDependencies, metadata.devDependencies,
-      metadata.peerDependencies, metadata.requires
+      metadata.dependencies,
+      metadata.optionalDependencies,
+      metadata.devDependencies,
+      metadata.peerDependencies,
+      metadata.requires
     ]) {
       if (!declarations || typeof declarations !== 'object') continue
       for (const [name, value] of Object.entries(declarations)) {
