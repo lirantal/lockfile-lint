@@ -55,6 +55,10 @@ module.exports = async (argv, exitProcess = false, searchFrom = process.cwd()) =
         type: 'string',
         describe: 'lockfile type, options are "npm", "yarn" or "pnpm"'
       },
+      'validate-github-commits': {
+        type: 'boolean',
+        describe: 'check GitHub pins against upstream main history using the GitHub API'
+      },
       'validate-https': {
         alias: ['s'],
         type: 'boolean',
