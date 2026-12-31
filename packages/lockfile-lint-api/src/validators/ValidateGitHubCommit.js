@@ -18,6 +18,12 @@ function finding (source, code, reason) {
 function evaluate (sources, lookup) {
   const errors = []
   for (const source of sources) {
+    if (source.invalidPort) {
+      errors.push(
+        finding(source, 'INVALID_PORT', 'GitHub source port does not match the trusted endpoint')
+      )
+      continue
+    }
     if (!source.sha) {
       errors.push(
         finding(source, 'UNPINNED', 'Expected a GitHub dependency pinned to a full commit SHA')
@@ -49,15 +55,15 @@ module.exports = class ValidateGitHubCommit {
     const config = configuration(env)
     Object.defineProperty(this, 'config', {value: config})
     const unique = new Map()
-    for (const {name, value} of sources) {
-      const source = githubSource(value, this.config.server)
+    for (const {name, value, berryLocator} of sources) {
+      const source = githubSource(value, this.config.server, berryLocator)
       if (!source) continue
       // Yarn keys can include credentials in the selector. Keep only the name.
       const label = name
         .split('@', name.startsWith('@') ? 2 : 1)
         .join('@')
         .replace(/[^@a-z0-9._/-]/gi, '')
-      const key = [source.host, source.repository, source.sha].join('/')
+      const key = [source.host, source.repository, source.sha, source.invalidPort].join('/')
       unique.set(label + ':' + key, Object.assign({name: label, key}, source))
     }
     this.sources = [...unique.values()]

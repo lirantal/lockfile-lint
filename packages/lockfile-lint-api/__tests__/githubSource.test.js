@@ -1,6 +1,6 @@
 'use strict'
 
-const {ParseLockfile} = require('..')
+const {ParseLockfile, ValidateGitHubCommit} = require('..')
 const {githubSource} = require('../src/common/GitHubSource')
 const sha = 'a'.repeat(40)
 
@@ -10,7 +10,6 @@ test.each([
   'git+https://github.com/org/repo.git#',
   'git@github.com:org/repo.git#',
   'git+ssh://git@github.com/org/repo.git#',
-  'https://github.com/org/repo#commit=',
   'https://codeload.github.com/org/repo/tar.gz/',
   'https://github.com/org/repo/tarball/'
 ])('normalizes %s', prefix => {
@@ -70,7 +69,9 @@ test.each([
 ])('captures resolved Yarn source %#', lockfileText => {
   const parser = new ParseLockfile({lockfileText, lockfileType: 'yarn'})
   const {sources} = parser.parseSync({includeSources: true})
-  expect(githubSource(sources[0].value).sha).toBe(sha)
+  const lookup = jest.fn(() => true)
+  expect(new ValidateGitHubCommit({sources, env: {}}).validateSync(lookup).type).toBe('success')
+  expect(lookup).toHaveBeenCalledWith(expect.objectContaining({sha}))
 })
 
 test.each([
@@ -90,9 +91,55 @@ test('leaves relative paths and npm workspace links alone', () => {
     lockfileText: JSON.stringify({
       packages: {
         'node_modules/app': {link: true, resolved: 'packages/app'},
+        'node_modules/hash': {link: true, resolved: 'packages/app#' + sha},
         'node_modules/missing': '1'
       }
     })
   })
   expect(parser.parseSync({includeSources: true}).sources).toEqual([])
+})
+
+test.each(['file:', 'ftp:', 'svn:'])('ignores non-Git protocol %s', protocol => {
+  expect(githubSource(protocol + '//github.com/org/repo#' + sha)).toBeNull()
+})
+
+test.each([
+  [
+    'npm',
+    JSON.stringify({packages: {'': {optionalDependencies: {pkg: 'github:org/repo#commit=' + sha}}}})
+  ],
+  [
+    'yarn',
+    '# yarn lockfile v1\n\n"pkg@1":\n  version "1"\n  resolved "https://github.com/org/repo.git#commit=' +
+      sha +
+      '"'
+  ]
+])('treats commit= as a mutable ref for %s', (lockfileType, lockfileText) => {
+  const {sources} = new ParseLockfile({lockfileType, lockfileText}).parseSync({
+    includeSources: true
+  })
+  const lookup = jest.fn(() => true)
+  const result = new ValidateGitHubCommit({sources, env: {}}).validateSync(lookup)
+  expect(result.errors[0].code).toBe('UNPINNED')
+  expect(lookup).not.toHaveBeenCalled()
+})
+
+test('matches the normalized Enterprise authority and keeps SSH ports independent', () => {
+  const env = {
+    GITHUB_SERVER_URL: 'https://git.corp.:8443',
+    GITHUB_API_URL: 'https://git.corp:8443/api/v3'
+  }
+  const sources = [
+    'https://git.corp:8443/org/repo/archive/' + sha + '.tar.gz',
+    'git+ssh://git@git.corp.:22/org/repo.git#' + sha,
+    'https://git.corp:9443/org/repo/archive/' + sha + '.tar.gz',
+    'https://git.corp/org/repo#' + sha,
+    'https://codeload.github.com:8443/org/repo/tar.gz/' + sha,
+    'git+ssh://git@github.com:2222/org/repo#' + sha
+  ].map((value, i) => ({name: 'pkg' + i, value}))
+  const lookup = jest.fn(() => true)
+  const result = new ValidateGitHubCommit({sources, env}).validateSync(lookup)
+  expect(lookup).toHaveBeenCalledTimes(2)
+  expect(lookup).toHaveBeenCalledWith(expect.objectContaining({host: 'git.corp:8443', sha}))
+  expect(result.errors.map(e => e.code)).toEqual(Array(4).fill('INVALID_PORT'))
 })

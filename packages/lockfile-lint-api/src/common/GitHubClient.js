@@ -8,6 +8,7 @@ function endpoint (value) {
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
     throw new Error('Expected a trusted HTTPS GitHub endpoint')
   }
+  url.hostname = url.hostname.replace(/\.$/, '')
   return url
 }
 
@@ -22,7 +23,7 @@ function configuration ({GITHUB_SERVER_URL, GITHUB_API_URL, GITHUB_TOKEN}) {
   if (server.pathname !== '/' || (api && api.href.replace(/\/$/, '') !== base)) {
     throw new Error('Inconsistent GITHUB_SERVER_URL and GITHUB_API_URL')
   }
-  return {server: server.hostname, base, token: GITHUB_TOKEN}
+  return {server: server.host, base, token: GITHUB_TOKEN}
 }
 
 // https.get does not follow redirects. Never include transport errors, headers

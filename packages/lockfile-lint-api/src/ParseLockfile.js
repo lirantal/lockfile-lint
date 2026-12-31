@@ -190,7 +190,9 @@ class ParseLockfile {
     } catch (error) {
       throw new ParsingError(PARSE_YARNLOCKFILE_FAILED, this.options.lockfilePath, error)
     }
-    if (includeSources) parsedFile.sources = collectSources(parsedFile.object)
+    if (includeSources) {
+      parsedFile.sources = collectSources(parsedFile.object, {berry: parsedFile.format === 'yarn-berry'})
+    }
     return parsedFile
   }
 
@@ -225,7 +227,7 @@ class ParseLockfile {
       }
 
       if (includeSources) {
-        sources = collectSources(npmDepsTree || {}, npmDepsTree === packageJsonParsed.packages)
+        sources = collectSources(npmDepsTree || {}, {npmTable: npmDepsTree === packageJsonParsed.packages})
       }
       flattenedDepTree = npmDepsTree
         ? this._flattenNpmDepsTree(npmDepsTree, {}, npmDepsTree === packageJsonParsed.packages)
