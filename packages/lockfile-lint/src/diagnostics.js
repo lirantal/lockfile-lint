@@ -76,10 +76,10 @@ function appendFinding (lines, {finding, validationError}, indentLevel) {
   }
 
   const renderedSections = [
-    appendSection(lines, 'Evidence', evidenceFor(validationError), indentLevel),
-    appendSection(lines, 'Expected policy', expectedFor(finding, validationError), indentLevel),
-    appendSection(lines, 'Explanation', validationError.explanation || validationError.reason, indentLevel),
-    appendSection(lines, 'Next steps', validationError.nextSteps, indentLevel)
+    appendSection(lines, 'Evidence', standardEvidenceFor(finding, validationError), indentLevel),
+    appendSection(lines, 'Expected policy', standardExpectedPolicyFor(finding, validationError), indentLevel),
+    appendSection(lines, 'Explanation', standardExplanationFor(finding, validationError), indentLevel),
+    appendSection(lines, 'Next steps', standardNextStepsFor(finding, validationError), indentLevel)
   ]
 
   const hasStructuredSections = renderedSections.some(Boolean)
@@ -280,6 +280,194 @@ function shouldRenderGitHubDetails (validationError) {
     validationError.message !== validationError.reason
 }
 
+function standardEvidenceFor (finding, validationError) {
+  if (isHostFinding(finding)) {
+    return validationError.evidence || evidenceFor(validationError)
+  }
+
+  if (isHttpsFinding(finding)) {
+    return validationError.evidence || evidenceFor(validationError)
+  }
+
+  if (isUrlFinding(finding)) {
+    return validationError.evidence || evidenceFor(validationError)
+  }
+
+  if (isSchemeFinding(finding)) {
+    return validationError.evidence || evidenceFor(validationError)
+  }
+
+  if (isPackageNameFinding(finding)) {
+    return validationError.evidence || evidenceFor(validationError)
+  }
+
+  if (isIntegrityFinding(finding)) {
+    const evidence = Object.assign({}, validationError.evidence)
+    const packageName = finding.package || validationError.package || validationError.name
+
+    if (hasRenderableValue(packageName) && !hasRenderableValue(evidence.package)) {
+      evidence.package = packageName
+    }
+
+    return hasRenderableValue(evidence) ? evidence : evidenceFor(validationError)
+  }
+
+  return evidenceFor(validationError)
+}
+
+function standardExpectedPolicyFor (finding, validationError) {
+  if (isHostFinding(finding)) {
+    return hostExpectedPolicyFor(finding, validationError)
+  }
+
+  if (isHttpsFinding(finding)) {
+    return validationError.expected || {
+      protocol: 'https:'
+    }
+  }
+
+  if (isUrlFinding(finding)) {
+    return validationError.expected || expectedFor(finding, validationError)
+  }
+
+  if (isSchemeFinding(finding)) {
+    return validationError.expected || expectedFor(finding, validationError)
+  }
+
+  if (isPackageNameFinding(finding)) {
+    return packageNameExpectedPolicyFor(validationError)
+  }
+
+  if (isIntegrityFinding(finding)) {
+    return integrityExpectedPolicyFor(validationError)
+  }
+
+  return expectedFor(finding, validationError)
+}
+
+function standardExplanationFor (finding, validationError) {
+  if (hasRenderableValue(validationError.explanation)) {
+    return validationError.explanation
+  }
+
+  if (isHostFinding(finding)) {
+    return 'Resolved package host is outside the configured allowed host policy.'
+  }
+
+  if (isHttpsFinding(finding)) {
+    return 'Resolved package source uses a non-HTTPS protocol.'
+  }
+
+  if (isUrlFinding(finding)) {
+    return 'Resolved package URL is outside the configured allowed URL policy.'
+  }
+
+  if (isSchemeFinding(finding)) {
+    return 'Resolved package source uses a scheme outside the configured allowed scheme policy.'
+  }
+
+  if (isPackageNameFinding(finding)) {
+    return 'Resolved package source appears to point to a different package name.'
+  }
+
+  if (isIntegrityFinding(finding)) {
+    return 'Package integrity metadata is missing or invalid.'
+  }
+
+  return validationError.reason
+}
+
+function standardNextStepsFor (finding, validationError) {
+  if (hasRenderableValue(validationError.nextSteps)) {
+    return validationError.nextSteps
+  }
+
+  if (isHostFinding(finding)) {
+    return 'Use a package source from an allowed host or intentionally update the allowed host policy.'
+  }
+
+  if (isHttpsFinding(finding)) {
+    return 'Use an HTTPS registry or source URL for this package.'
+  }
+
+  if (isUrlFinding(finding)) {
+    return 'Use a package source from an allowed URL or intentionally update the allowed URL policy.'
+  }
+
+  if (isSchemeFinding(finding)) {
+    return 'Use a package source with an allowed scheme or intentionally update the allowed scheme policy.'
+  }
+
+  if (isPackageNameFinding(finding)) {
+    return 'Inspect dependency aliasing or intentionally update the allowed package name aliases.'
+  }
+
+  if (isIntegrityFinding(finding)) {
+    return 'Regenerate or update the lockfile with integrity metadata for this package.'
+  }
+}
+
+function hostExpectedPolicyFor (finding, validationError) {
+  const expected = Object.assign({}, validationError.expected)
+
+  if (hasRenderableValue(finding.validatorValues) && !hasRenderableValue(expected.allowedHosts)) {
+    expected.allowedHosts = finding.validatorValues
+  }
+
+  if (
+    finding.validatorOptions &&
+    hasRenderableValue(finding.validatorOptions.allowedUrls) &&
+    !hasRenderableValue(expected.allowedUrls)
+  ) {
+    expected.allowedUrls = finding.validatorOptions.allowedUrls
+  }
+
+  return hasRenderableValue(expected) ? expected : expectedFor(finding, validationError)
+}
+
+function packageNameExpectedPolicyFor (validationError) {
+  const expected = Object.assign({
+    policy: 'Lockfile entry should match the resolved package name, accounting for configured aliases.'
+  }, validationError.expected)
+
+  return expected
+}
+
+function integrityExpectedPolicyFor (validationError) {
+  const expected = Object.assign({
+    policy: 'Package entries should include required integrity metadata.'
+  }, validationError.expected)
+
+  return expected
+}
+
+function isHostFinding (finding) {
+  return finding.validatorName === 'validateHosts' || finding.commandArgument === '--allowed-hosts'
+}
+
+function isHttpsFinding (finding) {
+  return finding.validatorName === 'validateHttps' || finding.commandArgument === '--validate-https'
+}
+
+function isUrlFinding (finding) {
+  return finding.validatorName === 'validateUrls' || finding.commandArgument === '--allowed-urls'
+}
+
+function isSchemeFinding (finding) {
+  return finding.validatorName === 'validateSchemes' || finding.commandArgument === '--allowed-schemes'
+}
+
+function isPackageNameFinding (finding) {
+  return finding.validatorName === 'ValidatePackageNames' || finding.commandArgument === '--validate-package-names'
+}
+
+function isIntegrityFinding (finding) {
+  return finding.validatorName === 'validateIntegrity' ||
+    finding.commandArgument === '--validate-integrity' ||
+    finding.commandArgument === '--validate-integrity-strict' ||
+    validationErrorFor(finding).unsupportedFormat === true
+}
+
 function evidenceFor (validationError) {
   if (hasRenderableValue(validationError.evidence)) {
     return validationError.evidence
@@ -322,6 +510,10 @@ function validationErrorFor (finding) {
 }
 
 function packageLabelFor (finding, validationError) {
+  if (validationError.unsupportedFormat === true) {
+    return LOCKFILE_LEVEL_GROUP
+  }
+
   return finding.package || validationError.package || validationError.name || LOCKFILE_LEVEL_GROUP
 }
 
