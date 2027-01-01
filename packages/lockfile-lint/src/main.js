@@ -21,7 +21,21 @@ const validatorFunctions = new Map([
   ['validateIntegrity', ValidateIntegrityManager]
 ])
 
-async function runValidators ({type, path, validators} = {}) {
+function createFinding ({path, validator, validationError}) {
+  return {
+    lockfilePath: path,
+    validatorName: validator.name,
+    displayName: validator.displayName,
+    commandArgument: validator.commandArgument,
+    validatorValues: validator.values,
+    validatorOptions: validator.options,
+    package: validationError.package || validationError.name,
+    validationError
+  }
+}
+
+async function runValidators ({type, path, validators, collectFindings = false} = {}) {
+  const findings = []
   let skippedImplicitRegistries = 0
   let unverifiableFailures = 0
   let validatorCount = 0
@@ -56,7 +70,11 @@ async function runValidators ({type, path, validators} = {}) {
     }
     if (validationResult.type === 'error') {
       validationResult.errors.forEach(validationError => {
-        console.error(validationError.message)
+        if (collectFindings) {
+          findings.push(createFinding({path, validator, validationError}))
+        } else {
+          console.error(validationError.message)
+        }
         validatorFailures++
         if (validationError.code === 'UNVERIFIABLE') unverifiableFailures++
         if (validationError.unsupportedFormat === true) unsupportedFormatFailures++
@@ -67,7 +85,7 @@ async function runValidators ({type, path, validators} = {}) {
     }
   }
 
-  return {
+  const result = {
     skippedImplicitRegistries,
     unverifiableFailures,
     validatorCount,
@@ -75,6 +93,12 @@ async function runValidators ({type, path, validators} = {}) {
     validatorSuccesses,
     unsupportedFormatFailures
   }
+
+  if (collectFindings) {
+    result.findings = findings
+  }
+
+  return result
 }
 
 module.exports = {
