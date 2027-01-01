@@ -51,9 +51,10 @@ test('explicit type on a custom path enforces all requested policies', () => {
   ], 'custom.yaml')
   expect(result.status).toBe(1)
   expect(result.stderr).toContain('skipped for 1 package')
-  expect(result.stderr).toContain('invalid host(s)')
-  expect(result.stderr).toContain('invalid protocol')
-  expect(result.stderr).toContain('invalid integrity for package: other@2.0.0')
+  expect(result.stderr).toContain('Allowed host policy (--allowed-hosts)')
+  expect(result.stderr).toContain('HTTPS source verification (--validate-https)')
+  expect(result.stderr).toContain('Strict integrity metadata verification (--validate-integrity-strict)')
+  expect(result.stderr).toContain('Package: other@2.0.0')
 })
 
 test('explicit URL exceptions still work with implicit registries', () => {
@@ -63,8 +64,8 @@ test('explicit URL exceptions still work with implicit registries', () => {
 })
 
 test.each([
-  [mixed, '--allowed-schemes', 'https:', 'invalid scheme'],
-  [mixed, '--validate-integrity', null, 'invalid integrity hash type'],
+  [mixed, '--allowed-schemes', 'https:', 'Allowed scheme policy (--allowed-schemes)'],
+  [mixed, '--validate-integrity', null, 'Integrity metadata verification (--validate-integrity)'],
   [registry.replace(digest, 'sha512-truncated'), '--validate-integrity-strict', null, 'invalid integrity'],
   ['lockfileVersion: 6.0', '--validate-https', null, 'Unsupported pnpm lockfileVersion'],
   [registry + 'packages: {}', '--validate-https', null, 'Unable to parse pnpm lockfile']
@@ -105,7 +106,8 @@ packages:
   expect(run(text, ['--allowed-schemes', 'file:', '--validate-integrity-strict']).status).toBe(0)
   const result = run(text, ['--validate-https'])
   expect(result.status).toBe(1)
-  expect(result.stderr).toContain('invalid protocol')
+  expect(result.stderr).toContain('HTTPS source verification (--validate-https)')
+  expect(result.stderr).toContain('protocol: file:')
 })
 
 test('checks explicit GitHub sources and warns once about implicit pnpm registries', () => {

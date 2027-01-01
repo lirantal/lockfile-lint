@@ -20,6 +20,122 @@ describe('Main CLI logic', () => {
   )
 
   describe('Invoking validators should handle errors and defaults', () => {
+    test('collects findings without immediately logging validation errors', async () => {
+      const lockfilePath = path.join(__dirname, '/fixtures/yarn-only-http.lock')
+      const lockfileType = 'yarn'
+      const validators = [
+        {
+          name: 'validateHttps',
+          displayName: 'HTTPS source verification',
+          commandArgument: '--validate-https',
+          options: []
+        }
+      ]
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
+
+      try {
+        const result = await main.runValidators({
+          path: lockfilePath,
+          type: lockfileType,
+          validators,
+          collectFindings: true
+        })
+
+        expect(errorSpy).not.toHaveBeenCalled()
+        expect(result).toMatchObject({
+          validatorFailures: 2,
+          validatorCount: 1,
+          validatorSuccesses: 0,
+          unverifiableFailures: 0,
+          unsupportedFormatFailures: 0
+        })
+        expect(result.findings).toHaveLength(2)
+        expect(result.findings[0]).toMatchObject({
+          lockfilePath,
+          validatorName: 'validateHttps',
+          displayName: 'HTTPS source verification',
+          commandArgument: '--validate-https',
+          package: 'debug@^4.1.1',
+          validationError: {
+            package: 'debug@^4.1.1',
+            evidence: {
+              protocol: 'http:'
+            },
+            expected: {
+              protocol: 'https:'
+            },
+            category: 'policyViolation'
+          }
+        })
+        expect(result.findings[0].validationError.message).toContain(
+          'detected invalid protocol for package: debug@^4.1.1'
+        )
+      } finally {
+        errorSpy.mockRestore()
+      }
+    })
+
+    test('default validation mode still logs each validation error immediately', async () => {
+      const lockfilePath = path.join(__dirname, '/fixtures/yarn-only-http.lock')
+      const lockfileType = 'yarn'
+      const validators = [
+        {
+          name: 'validateHttps',
+          options: []
+        }
+      ]
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
+
+      try {
+        const result = await main.runValidators({
+          path: lockfilePath,
+          type: lockfileType,
+          validators
+        })
+
+        expect(errorSpy).toHaveBeenCalledTimes(2)
+        expect(errorSpy.mock.calls[0][0]).toContain(
+          'detected invalid protocol for package: debug@^4.1.1'
+        )
+        expect(result.findings).toBeUndefined()
+        expect(result.validatorFailures).toEqual(2)
+      } finally {
+        errorSpy.mockRestore()
+      }
+    })
+
+    test('collection mode preserves failure classifications and skips unknown validators', async () => {
+      const lockfilePath = path.join(__dirname, '../../lockfile-lint-api/__tests__/__fixtures__/yarnberry.lock')
+      const result = await main.runValidators({
+        path: lockfilePath,
+        type: 'yarn',
+        validators: [
+          {name: `unknown-validator-function-${Math.random().toString(36)}`},
+          {name: 'validateIntegrity', displayName: 'Strict integrity metadata verification', commandArgument: '--validate-integrity-strict', options: {integrityStrict: true}}
+        ],
+        collectFindings: true
+      })
+
+      expect(result).toMatchObject({
+        validatorFailures: 1,
+        validatorCount: 1,
+        validatorSuccesses: 0,
+        unsupportedFormatFailures: 1,
+        unverifiableFailures: 0
+      })
+      expect(result.findings).toHaveLength(1)
+      expect(result.findings[0]).toMatchObject({
+        lockfilePath,
+        validatorName: 'validateIntegrity',
+        displayName: 'Strict integrity metadata verification',
+        commandArgument: '--validate-integrity-strict',
+        validationError: {
+          unsupportedFormat: true,
+          category: 'unsupportedFormat'
+        }
+      })
+    })
+
     test('when no validator function is provided expect to fail', async () => {
       const lockfilePath = path.join(__dirname, '/fixtures/yarn-only-http.lock')
       const lockfileType = 'yarn'

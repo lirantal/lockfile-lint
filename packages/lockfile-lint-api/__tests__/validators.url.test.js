@@ -25,7 +25,7 @@ describe('Validator: Url', () => {
     }
 
     const validator = new ValidatorUrl({packages: mockedPackages})
-    expect(validator.validate(['https://registry.npmjs.org'])).toEqual({
+    expect(validator.validate(['https://registry.npmjs.org'])).toMatchObject({
       type: 'error',
       errors: [
         {

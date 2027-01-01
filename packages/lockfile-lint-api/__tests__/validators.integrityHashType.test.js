@@ -71,7 +71,7 @@ describe('Validator: Integrity', () => {
     }
 
     const validator = new ValidateIntegrity({packages: mockedPackages})
-    expect(validator.validate()).toEqual({
+    expect(validator.validate()).toMatchObject({
       type: 'error',
       errors: [
         {
@@ -146,7 +146,7 @@ describe('Validator: Integrity', () => {
     }
 
     const validator = new ValidateIntegrity({packages: mockedPackages})
-    expect(validator.validate(options)).toEqual({
+    expect(validator.validate(options)).toMatchObject({
       type: 'error',
       errors: [
         {

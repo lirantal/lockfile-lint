@@ -13,6 +13,17 @@ const origin = 'https://api.github.com/repos/org/repo'
 const source = {host: 'github.com', repository: 'org/repo', sha: pin}
 const dep = {name: 'tool', value: 'github:org/repo#' + pin}
 
+function expectStructuredGitHubDiagnostic (error, expected) {
+  expect(error).toMatchObject(Object.assign({
+    package: error.name,
+    host: 'github.com',
+    repository: 'org/repo',
+    category: 'policyViolation'
+  }, expected))
+  expect(error.message).toContain('Package: ' + error.name)
+  expect(error.message).toContain('Repository: github.com/org/repo')
+}
+
 function response (body, statusCode = 200) {
   return (url, options, callback) => {
     const req = new EventEmitter()
@@ -41,8 +52,25 @@ test('sync and async are explicit and missing evidence fails closed', () => {
   const check = new ValidateGitHubCommit({sources: [dep], env: {}})
   expect(() => check.validateSync()).toThrow('lookup')
   expect(check.validateSync(() => true).type).toBe('success')
-  expect(check.validateSync(() => false).errors[0].code).toBe('UNREACHABLE')
-  expect(check.validateSync(() => undefined).errors[0].code).toBe('UNVERIFIABLE')
+  const unreachable = check.validateSync(() => false).errors[0]
+  expectStructuredGitHubDiagnostic(unreachable, {
+    code: 'UNREACHABLE',
+    name: 'tool',
+    sha: pin,
+    pinnedSha: pin,
+    checkedBranch: 'repository default',
+    reason: 'GitHub commit is outside the upstream default branch history'
+  })
+  const unverifiable = check.validateSync(() => undefined).errors[0]
+  expectStructuredGitHubDiagnostic(unverifiable, {
+    code: 'UNVERIFIABLE',
+    name: 'tool',
+    sha: pin,
+    pinnedSha: pin,
+    checkedBranch: 'repository default',
+    reason: 'Could not verify GitHub commit',
+    category: 'lookupFailure'
+  })
   expect(
     check.validateSync(() => {
       throw new Error('secret')
@@ -60,6 +88,15 @@ test('branches, tags, short refs and missing pins fail locally without leaking s
   const result = await new ValidateGitHubCommit({sources, env: {}}).validate()
   expect(result.errors.map(error => error.code)).toEqual(Array(4).fill('UNPINNED'))
   expect(result.errors[0].name).toBe('@scope/pkg0')
+  expect(result.errors[0]).toMatchObject({
+    package: '@scope/pkg0',
+    repository: 'org/repo',
+    code: 'UNPINNED',
+    checkedBranch: 'repository default',
+    reason: 'Expected a GitHub dependency pinned to a full commit SHA',
+    category: 'policyViolation'
+  })
+  expect(result.errors[0].message).toContain('Commit: (full SHA required)')
   expect(JSON.stringify(result)).not.toContain('secret')
   expect(https.get).not.toHaveBeenCalled()
 })
@@ -92,7 +129,17 @@ test('anonymous verification shares the tip and comparisons and spaces requests'
   const result = await promise
   expect(result.errors).toHaveLength(1)
   expect(result.errors[0].message).toContain('refs/heads/master')
-  expect(result.errors[0]).toMatchObject({code: 'UNREACHABLE', name: 'fork', sha: other})
+  expect(result.errors[0]).toMatchObject({
+    code: 'UNREACHABLE',
+    name: 'fork',
+    package: 'fork',
+    sha: other,
+    pinnedSha: other,
+    branch: 'master',
+    checkedBranch: 'refs/heads/master',
+    reason: 'GitHub commit is outside the upstream default branch history',
+    category: 'policyViolation'
+  })
 })
 
 test.each([301, 401, 403, 404, 429, 500])('HTTP %i cannot verify ancestry', async status => {
@@ -103,7 +150,17 @@ test.each([301, 401, 403, 404, 429, 500])('HTTP %i cannot verify ancestry', asyn
   }).validate()
   expect(https.get).toHaveBeenCalledTimes(1)
   expect(https.get.mock.calls[0][1].headers.Authorization).toBe('Bearer secret')
-  expect(result.errors[0].code).toBe('UNVERIFIABLE')
+  expect(result.errors[0]).toMatchObject({
+    code: 'UNVERIFIABLE',
+    name: 'tool',
+    package: 'tool',
+    repository: 'org/repo',
+    sha: pin,
+    pinnedSha: pin,
+    checkedBranch: 'repository default',
+    reason: 'Could not verify GitHub commit (HTTP ' + status + ')',
+    category: 'lookupFailure'
+  })
   expect(result.errors[0].message).toContain('HTTP ' + status)
   expect(JSON.stringify(result)).not.toContain('secret')
 })

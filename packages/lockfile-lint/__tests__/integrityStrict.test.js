@@ -26,8 +26,9 @@ describe('strict integrity CLI', () => {
   test('fails on missing integrity when strict validation is used on its own', () => {
     const result = run('--validate-integrity-strict')
     expect(result.status).toBe(1)
-    expect(result.stderr).toContain('missing integrity for package: missing@')
-    expect(result.stderr).not.toContain('package: local@')
+    expect(result.stderr).toContain('Package: missing@')
+    expect(result.stderr).toContain('reason: missing integrity')
+    expect(result.stderr).not.toContain('Package: local@')
   })
 
   test('runs integrity validation only once when both flags are set', () => {
@@ -104,7 +105,8 @@ test.each(['plain', 'pretty'])(
     )
     expect(result.status).toBe(1)
     expect(result.stderr.match(/does not support Yarn Berry/g)).toHaveLength(1)
-    expect(result.stderr).toContain('detected invalid protocol')
+    expect(result.stderr).toContain('HTTPS source verification (--validate-https)')
+    expect(result.stderr).toContain('protocol: npm:')
     expect(result.stderr).toContain('Error: security issues detected!')
     expect(result.stderr).not.toContain('Error: unsupported lockfile format for')
   }

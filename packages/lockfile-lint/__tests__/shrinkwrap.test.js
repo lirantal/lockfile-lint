@@ -42,7 +42,8 @@ describe('npm-shrinkwrap.json filename inference', () => {
       expect(result.status).toBe(expectedStatus)
       expect(result.stderr).not.toContain('Unable to find relevant lockfile parser')
       if (expectedStatus === 1) {
-        expect(result.stderr).toContain('detected invalid host(s)')
+        expect(result.stderr).toContain('Allowed host policy (--allowed-hosts)')
+        expect(result.stderr).toContain('host: registry.npmjs.org')
       }
     }
   )

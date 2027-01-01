@@ -31,7 +31,7 @@ describe('Validator: Host', () => {
     }
 
     const validator = new ValidatorHost({packages: mockedPackages})
-    expect(validator.validate(['npm'])).toEqual({
+    expect(validator.validate(['npm'])).toMatchObject({
       type: 'error',
       errors: [
         {
@@ -155,7 +155,7 @@ describe('Validator: Host', () => {
     }
 
     const validator = new ValidatorHost({packages: mockedPackages})
-    expect(validator.validate(['npm', 'github.com'])).toEqual({
+    expect(validator.validate(['npm', 'github.com'])).toMatchObject({
       type: 'error',
       errors: [
         {
@@ -196,7 +196,7 @@ describe('Validator: Host', () => {
       validator.validate(['npm'], {
         emptyHostname: false
       })
-    ).toEqual({
+    ).toMatchObject({
       type: 'error',
       errors: [
         {

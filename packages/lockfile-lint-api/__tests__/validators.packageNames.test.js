@@ -38,7 +38,7 @@ describe('Validator: PackageName', () => {
         }
       ]
     }
-    expect(validator.validate()).toEqual(expectedValidationResult)
+    expect(validator.validate()).toMatchObject(expectedValidationResult)
   })
 
   it('validator should succeed if all resource URLs are for correct packages', () => {
