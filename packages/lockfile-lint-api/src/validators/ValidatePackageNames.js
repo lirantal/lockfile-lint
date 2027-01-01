@@ -27,11 +27,10 @@ module.exports = class ValidatePackageNames {
       }
 
       const packageNameOnly = this._getPackageNameOnly(packageName)
-      const aliasedPackageName = packageNameAliasPairs.get(packageNameOnly)
-
-      if (aliasedPackageName) {
+      if (packageNameAliasPairs.has(packageNameOnly)) {
+        const aliasedPackageName = packageNameAliasPairs.get(packageNameOnly)
         debug(
-          `skipping package name validation for aliased package name: ${packageName} resolving to: ${aliasedPackageName}}`
+          `skipping package name validation for aliased package name: ${packageName} resolving to: ${aliasedPackageName}`
         )
         continue
       }
@@ -60,6 +59,7 @@ module.exports = class ValidatePackageNames {
           validationResult.errors.push({
             message: `detected resolved URL for package with a different name: ${packageNameOnly}\n    expected: ${packageNameOnly}\n    actual: ${packageNameFromResolved}\n`,
             package: packageNameOnly,
+            entryKey: packageName,
             evidence: {
               resolved: packageMetadata.resolved,
               expectedPackageName: packageNameOnly,

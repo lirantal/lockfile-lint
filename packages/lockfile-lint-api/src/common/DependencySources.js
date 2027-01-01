@@ -1,12 +1,18 @@
 'use strict'
 
-// Capture declarations before npm normalization drops the root, optional
-// dependencies and duplicate entries. Never turn them into synthetic packages.
-function collectSources (entries, {npmTable = false, berry = false} = {}, sources = []) {
+// Read declarations from the original entries to retain the root, optional
+// dependencies and duplicates that npm normalization can drop.
+function collectSources (
+  entries,
+  {npmTable = false, berry = false, entryKeyFor} = {},
+  sources = []
+) {
   // Berry uses #commit= in both dependency descriptors and resolved locators.
-  function addSource (name, value) {
+  function addSource (name, value, entryKey) {
     if (typeof value !== 'string') return
-    sources.push(berry ? {name, value, berryLocator: true} : {name, value})
+    const source = berry ? {name, value, berryLocator: true} : {name, value}
+    if (entryKey) source.entryKey = entryKey
+    sources.push(source)
   }
 
   for (const [key, metadata] of Object.entries(entries)) {
@@ -17,9 +23,10 @@ function collectSources (entries, {npmTable = false, berry = false} = {}, source
       metadata.link === true && !/^(?:[a-z][a-z0-9+.-]*:|git@)/i.test(metadata.resolved)
         ? null
         : metadata.resolved
-    addSource(name, resolved)
-    addSource(name, metadata.version)
-    addSource(name, metadata.from)
+    const entryKey = entryKeyFor && entryKeyFor(key, metadata)
+    addSource(name, resolved, entryKey)
+    addSource(name, metadata.version, entryKey)
+    addSource(name, metadata.from, entryKey)
     for (const declarations of [
       metadata.dependencies,
       metadata.optionalDependencies,
@@ -33,7 +40,7 @@ function collectSources (entries, {npmTable = false, berry = false} = {}, source
       }
     }
     if (!npmTable && metadata.dependencies && typeof metadata.dependencies === 'object') {
-      collectSources(metadata.dependencies, {berry}, sources)
+      collectSources(metadata.dependencies, {berry, entryKeyFor}, sources)
     }
   }
   return sources

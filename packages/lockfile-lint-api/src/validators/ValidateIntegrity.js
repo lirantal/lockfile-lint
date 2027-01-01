@@ -35,7 +35,7 @@ module.exports = class ValidateIntegrity {
               format: this.format
             },
             expected: {
-              supportedFormats: ['npm', 'yarn']
+              supportedFormats: ['npm', 'Yarn Classic', 'pnpm 9.x']
             },
             explanation:
               'Strict integrity validation requires integrity metadata, but Yarn Berry lockfiles use checksum metadata instead.',
@@ -69,13 +69,14 @@ module.exports = class ValidateIntegrity {
             packageMetadata.integrity == null || packageMetadata.integrity === ''
               ? 'missing integrity'
               : 'invalid integrity'
+          const evidence = {reason}
+          if (typeof packageMetadata.integrity === 'string') {
+            evidence.integrity = packageMetadata.integrity
+          }
           validationResult.errors.push({
             message: `detected ${reason} for package: ${packageName}\n    expected: a complete sha512 integrity hash\n`,
             package: packageName,
-            evidence: {
-              integrity: packageMetadata.integrity,
-              reason
-            },
+            evidence,
             expected: {
               integrity: 'a complete sha512 integrity hash'
             },

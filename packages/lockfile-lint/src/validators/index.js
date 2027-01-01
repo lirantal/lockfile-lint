@@ -139,8 +139,8 @@ function ValidateIntegrityManager ({path, type, validatorValues, validatorOption
   return validator.validate(validatorOptions)
 }
 
-function ValidateGitHubCommitManager ({path, type}) {
+function ValidateGitHubCommitManager ({path, type, collectFindings}) {
   const parser = new ParseLockfile({lockfilePath: path, lockfileType: type})
-  const {sources} = parser.parseSync({includeSources: true})
+  const {sources} = parser.parseSync({includeSources: true, includeEntryKeys: collectFindings})
   return new ValidateGitHubCommit({sources}).validate()
 }

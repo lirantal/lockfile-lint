@@ -66,7 +66,7 @@ describe('diagnostics renderer', () => {
               '--validate-integrity-strict does not support Yarn Berry lockfiles (which use "checksum" instead of "integrity").',
             unsupportedFormat: true,
             evidence: {format: 'yarn-berry'},
-            expected: {supportedFormats: ['npm', 'yarn']},
+            expected: {supportedFormats: ['npm', 'Yarn Classic', 'pnpm 9.x']},
             explanation:
               'Strict integrity validation requires integrity metadata, but Yarn Berry lockfiles use checksum metadata instead.',
             nextSteps:
@@ -446,4 +446,52 @@ describe('diagnostics renderer', () => {
     )
     expect(lines).toContain('temporary lookup failure')
   })
+})
+
+test.each(['plain', 'pretty'])(
+  'redacts diagnostic URLs and escapes controls in %s output',
+  format => {
+    const resolved = 'http://account:password@mirror.example/pkg.tgz?token=signed#private-pin'
+    const allowedUrl = 'https://exception:secret@allow.example/pkg.tgz?token=allow-token#allow-pin'
+    const lines = renderDiagnostics({
+      format,
+      findings: [
+        finding({
+          lockfilePath: 'yarn.lock\r',
+          validatorName: 'validateHosts',
+          validatorOptions: {allowedUrls: [allowedUrl]},
+          validationError: {
+            package: 'demo\u001b[2J\nnested',
+            evidence: {resolved, note: 'one\u009btwo'},
+            message: 'legacy\t' + resolved + '\nsecond\u202eline'
+          }
+        })
+      ]
+    })
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        'Lockfile diagnostics: yarn.lock\\u000d',
+        '  Package: demo\\u001b[2J\\u000anested',
+        '        resolved: http://mirror.example/pkg.tgz',
+        '        note: one\\u009btwo',
+        '        allowed urls: https://allow.example/pkg.tgz',
+        '        legacy\\u0009http://mirror.example/pkg.tgz',
+        '        second\\u202eline'
+      ])
+    )
+  }
+)
+
+test('redacts URL evidence when the URL uses noncanonical separators', () => {
+  const output = renderDiagnostics({
+    findings: [
+      finding({
+        validationError: {
+          evidence: {resolved: 'http:account:password@mirror.example/path?token=secret#pin'}
+        }
+      })
+    ]
+  }).join('\n')
+  expect(output).toContain('resolved: http://mirror.example/path')
+  expect(output).not.toMatch(/account|password|secret|#pin/)
 })

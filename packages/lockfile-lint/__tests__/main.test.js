@@ -421,3 +421,36 @@ describe('Main CLI logic', () => {
     })
   })
 })
+
+test('groups GitHub and package-name findings with other checks by npm entry', async () => {
+  const {renderDiagnostics} = require('../src/diagnostics')
+  const result = await main.runValidators({
+    path: path.join(__dirname, 'fixtures/package-lock-diagnostic-entries.json'),
+    type: 'npm',
+    collectFindings: true,
+    validators: [
+      {name: 'validateGithubCommits'},
+      {name: 'ValidatePackageNames'},
+      {name: 'validateHttps'}
+    ]
+  })
+  expect(result.findings.map(({package: name}) => name).slice(0, 3)).toEqual([
+    'demo',
+    'demo',
+    'demo'
+  ])
+  expect(result.validatorFailures).toBe(6)
+  const groups = renderDiagnostics({findings: result.findings})
+    .join('\n')
+    .split('\n  Package: ')
+  expect(groups).toHaveLength(4)
+  expect(groups[1]).toMatch(/^demo\n/)
+  expect(groups[1]).toContain('Check: validateGithubCommits')
+  expect(groups[1]).toContain('Check: validateHttps')
+  expect(groups[2]).toMatch(/^demo@2\.0\.0-/)
+  expect(groups[2]).toContain('Check: ValidatePackageNames')
+  expect(groups[2]).toContain('Check: validateHttps')
+  expect(groups[3]).toMatch(/^demo@3\.0\.0-/)
+  expect(groups[3]).toContain('Check: ValidatePackageNames')
+  expect(groups[3]).toContain('Check: validateHttps')
+})

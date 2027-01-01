@@ -53,3 +53,22 @@ test('awaits lookup failures alongside local validators', async () => {
     validate.mockRestore()
   }
 })
+
+test('groups a Yarn GitHub selector with source checks using a safe heading', () => {
+  const result = run(
+    path.join(__dirname, '..'),
+    '--path',
+    '__tests__/fixtures/yarn-github-diagnostic.lock',
+    '--type',
+    'yarn',
+    '--validate-github-commits',
+    '--validate-https',
+    '--format',
+    'plain'
+  )
+  expect(result.status).toBe(1)
+  expect(result.stderr.match(/^ {2}Package: .*$/gm)).toEqual(['  Package: demo'])
+  expect(result.stderr).toContain('resolved: git+https://github.com/example/demo.git')
+  expect(result.stderr).toContain('HTTPS source verification (--validate-https)')
+  expect(result.stderr).not.toMatch(/fixture-(?:user|password|branch)/)
+})

@@ -148,12 +148,14 @@ test('checks explicit GitHub sources and warns once about implicit pnpm registri
       `  demo@1.0.0:
     resolution: {tarball: "https://codeload.github.com/org/demo/tar.gz/release"}
 `,
-    ['--validate-github-commits', '--validate-https']
+    ['--validate-github-commits', '--allowed-hosts', 'npm']
   )
   expect(result.status).toBe(1)
   expect(result.stderr.match(/implicit registry URLs/g)).toHaveLength(1)
   expect(result.stderr).toContain('full commit SHA')
   expect(result.stderr).toContain('github.com/org/demo')
+  expect(result.stderr.match(/^ {2}Package: .*$/gm)).toEqual(['  Package: demo'])
+  expect(result.stderr).toContain('Allowed host policy (--allowed-hosts)')
 })
 
 test('GitHub checks alone preserve the pnpm implicit registry warning', () => {

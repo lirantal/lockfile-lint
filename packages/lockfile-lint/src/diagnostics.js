@@ -1,6 +1,42 @@
 'use strict'
 
-const LOCKFILE_LEVEL_GROUP = 'Lockfile-level checks'
+const LOCKFILE_LEVEL_GROUP = Symbol('Lockfile-level checks')
+const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi
+// Escape C0/C1 controls, Unicode line separators, and bidi formatting controls.
+// eslint-disable-next-line no-control-regex
+const TERMINAL_CONTROLS = /[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g
+
+function redactUrl (value) {
+  // Parse a copy for display, including URLs whose separators the URL parser normalizes.
+  try {
+    const url = new URL(value)
+    if (!url.username && !url.password && !url.href.includes('?') && !url.href.includes('#')) {
+      return value
+    }
+    url.username = ''
+    url.password = ''
+    url.search = ''
+    url.hash = ''
+    return url.href
+  } catch (error) {
+    return value
+      .split(/[?#]/, 1)[0]
+      .replace(/^(\w[\w+.-]*:\/\/|\/\/)[^/]*@/, '$1')
+      .replace(/^git@([^/:]+):/, '$1:')
+  }
+}
+
+function terminalSafe (line) {
+  return line.replace(URL_IN_TEXT, redactUrl).replace(
+    TERMINAL_CONTROLS,
+    char =>
+      '\\u' +
+      char
+        .charCodeAt(0)
+        .toString(16)
+        .padStart(4, '0')
+  )
+}
 
 function renderDiagnostics ({lockfilePath, findings = [], format = 'plain'} = {}) {
   const outputFormat = normalizedFormat(format)
@@ -15,7 +51,7 @@ function renderDiagnostics ({lockfilePath, findings = [], format = 'plain'} = {}
   for (const [groupLockfilePath, packageGroups] of lockfileGroups) {
     lines.push(lockfileHeading(groupLockfilePath, outputFormat))
 
-    for (const [packageLabel, checkGroups] of packageGroups) {
+    for (const {packageLabel, checkGroups} of packageGroups.values()) {
       lines.push(indent(1) + packageHeading(packageLabel))
 
       for (const [checkLabel, checkFindings] of checkGroups) {
@@ -25,7 +61,7 @@ function renderDiagnostics ({lockfilePath, findings = [], format = 'plain'} = {}
     }
   }
 
-  return lines
+  return lines.map(terminalSafe)
 }
 
 function groupFindings ({lockfilePath, findings}) {
@@ -35,6 +71,8 @@ function groupFindings ({lockfilePath, findings}) {
     const validationError = validationErrorFor(finding)
     const findingLockfilePath = finding.lockfilePath || lockfilePath || 'lockfile'
     const packageLabel = packageLabelFor(finding, validationError)
+    const entryKey = finding.entryKey || validationError.entryKey
+    const groupKey = packageLabel === LOCKFILE_LEVEL_GROUP ? packageLabel : entryKey || packageLabel
     const checkLabel = checkLabelFor(finding, validationError)
 
     if (!lockfileGroups.has(findingLockfilePath)) {
@@ -42,11 +80,16 @@ function groupFindings ({lockfilePath, findings}) {
     }
 
     const packageGroups = lockfileGroups.get(findingLockfilePath)
-    if (!packageGroups.has(packageLabel)) {
-      packageGroups.set(packageLabel, new Map())
+    if (!packageGroups.has(groupKey)) {
+      packageGroups.set(groupKey, {packageLabel: groupKey, checkGroups: new Map()})
     }
 
-    const checkGroups = packageGroups.get(packageLabel)
+    const group = packageGroups.get(groupKey)
+    if (isGitHubFinding(finding, validationError)) {
+      // A Yarn entry key can contain a raw Git selector. Use the safe dependency label.
+      group.packageLabel = packageLabel
+    }
+    const {checkGroups} = group
     if (!checkGroups.has(checkLabel)) {
       checkGroups.set(checkLabel, [])
     }
@@ -127,7 +170,11 @@ function appendSection (lines, label, value, indentLevel) {
   }
 
   lines.push(indent(indentLevel) + `${label}:`)
-  appendValue(lines, value, indentLevel + 1)
+  if (label === 'Details' && typeof value === 'string') {
+    appendMultilineString(lines, value, indentLevel + 1)
+  } else {
+    appendValue(lines, value, indentLevel + 1)
+  }
   return true
 }
 
@@ -142,7 +189,7 @@ function appendValue (lines, value, indentLevel) {
     return
   }
 
-  appendMultilineString(lines, String(value), indentLevel)
+  lines.push(indent(indentLevel) + String(value))
 }
 
 function appendArrayValue (lines, values, indentLevel) {
@@ -151,7 +198,7 @@ function appendArrayValue (lines, values, indentLevel) {
       lines.push(indent(indentLevel) + '-')
       appendValue(lines, value, indentLevel + 1)
     } else {
-      appendMultilineString(lines, `- ${String(value)}`, indentLevel)
+      lines.push(indent(indentLevel) + `- ${String(value)}`)
     }
   })
 }
@@ -163,13 +210,15 @@ function appendObjectValue (lines, value, indentLevel) {
     }
 
     const label = labelForKey(key)
+    const formatValue =
+      key === 'resolved' || key === 'allowedUrls' ? value => redactUrl(String(value)) : String
     if (Array.isArray(entryValue)) {
-      lines.push(indent(indentLevel) + `${label}: ${entryValue.map(String).join(', ')}`)
+      lines.push(indent(indentLevel) + `${label}: ${entryValue.map(formatValue).join(', ')}`)
     } else if (entryValue && typeof entryValue === 'object') {
       lines.push(indent(indentLevel) + `${label}:`)
       appendValue(lines, entryValue, indentLevel + 1)
     } else {
-      appendMultilineString(lines, `${label}: ${String(entryValue)}`, indentLevel)
+      lines.push(indent(indentLevel) + `${label}: ${formatValue(entryValue)}`)
     }
   })
 }
@@ -582,7 +631,7 @@ function checkLabelFor (finding, validationError) {
 
 function packageHeading (packageLabel) {
   if (packageLabel === LOCKFILE_LEVEL_GROUP) {
-    return LOCKFILE_LEVEL_GROUP
+    return 'Lockfile-level checks'
   }
 
   return `Package: ${packageLabel}`

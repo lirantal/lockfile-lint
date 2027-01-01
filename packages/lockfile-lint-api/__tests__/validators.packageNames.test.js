@@ -146,3 +146,10 @@ describe('Validator: PackageName', () => {
     expect(result.errors[0].package).toBe('@scope/pkg')
   })
 })
+
+test.each(['widget:', 'widget'])('skips a configured alias with no target (%s)', alias => {
+  const validator = new ValidatePackageNames({
+    packages: {'widget@1.0.0': {resolved: 'https://registry.npmjs.org/other/-/other.tgz'}}
+  })
+  expect(validator.validate([alias])).toEqual({type: 'success', errors: []})
+})

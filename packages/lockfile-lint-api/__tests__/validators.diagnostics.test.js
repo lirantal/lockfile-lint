@@ -198,7 +198,7 @@ describe('Validator structured diagnostics', () => {
         format: 'yarn-berry'
       },
       expected: {
-        supportedFormats: ['npm', 'yarn']
+        supportedFormats: ['npm', 'Yarn Classic', 'pnpm 9.x']
       },
       explanation:
         'Strict integrity validation requires integrity metadata, but Yarn Berry lockfiles use checksum metadata instead.',

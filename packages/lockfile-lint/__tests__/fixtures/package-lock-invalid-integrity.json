@@ -1,0 +1,10 @@
+{
+  "lockfileVersion": 3,
+  "packages": {
+    "node_modules/demo": {
+      "version": "1.0.0",
+      "resolved": "https://registry.npmjs.org/demo/-/demo-1.0.0.tgz",
+      "integrity": { "unexpected": [{ "toString": null }] }
+    }
+  }
+}

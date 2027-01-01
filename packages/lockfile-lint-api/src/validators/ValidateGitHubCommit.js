@@ -8,7 +8,7 @@ function categoryForCode (code) {
 }
 
 function finding (source, code, reason, branch) {
-  const {name, host, repository, sha} = source
+  const {name, host, repository, sha, entryKey} = source
   const checkedBranch = branch ? 'refs/heads/' + branch : 'repository default'
   const message = [
     reason,
@@ -17,7 +17,7 @@ function finding (source, code, reason, branch) {
     '    Commit: ' + (sha || '(full SHA required)'),
     '    Branch: ' + checkedBranch
   ].join('\n')
-  return {
+  const error = {
     name,
     package: name,
     host,
@@ -31,6 +31,8 @@ function finding (source, code, reason, branch) {
     code,
     message
   }
+  if (entryKey) error.entryKey = entryKey
+  return error
 }
 
 function evaluate ({sources, skippedImplicitRegistries}, lookup) {
@@ -83,7 +85,7 @@ module.exports = class ValidateGitHubCommit {
     Object.defineProperty(this, 'config', {value: config})
     const unique = new Map()
     this.skippedImplicitRegistries = 0
-    for (const {name, value, berryLocator, implicitRegistry} of sources) {
+    for (const {name, value, berryLocator, implicitRegistry, entryKey} of sources) {
       if (implicitRegistry === true && value === undefined) {
         this.skippedImplicitRegistries++
         continue
@@ -96,7 +98,13 @@ module.exports = class ValidateGitHubCommit {
         .join('@')
         .replace(/[^@a-z0-9._/-]/gi, '')
       const key = [source.host, source.repository, source.sha, source.invalidPort].join('/')
-      unique.set(label + ':' + key, Object.assign({name: label, key}, source))
+      const findingKey = label + ':' + key
+      // Keep the existing deduplication, preferring a concrete resolved entry over a declaration.
+      const previous = unique.get(findingKey)
+      const diagnosticKey = (previous && previous.entryKey) || entryKey
+      const record = Object.assign({name: label, key}, source)
+      if (diagnosticKey) record.entryKey = diagnosticKey
+      unique.set(findingKey, record)
     }
     this.sources = [...unique.values()]
   }
