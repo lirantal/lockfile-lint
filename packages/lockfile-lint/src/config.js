@@ -1,13 +1,21 @@
 'use strict'
 
 const debug = require('debug')('lockfile-lint')
+const {resolve} = require('path')
 const yargs = require('yargs')
-const {cosmiconfig} = require('cosmiconfig')
+const {lilconfig} = require('lilconfig')
+const yaml = require('yaml')
+
+// the extension-less .lockfile-lintrc is parsed as YAML (a superset of JSON),
+// matching the behavior of cosmiconfig which lilconfig replaced
+const yamlLoader = (_, content) => yaml.parse(content, {merge: true})
+const jsonLoader = (_, content) => JSON.parse(content.replace(/^\uFEFF/, ''))
 
 module.exports = async (argv, exitProcess = false, searchFrom = process.cwd()) => {
-  let cosmiconfigResult
+  const searchDir = resolve(searchFrom)
+  let searchResult
   try {
-    const explorer = cosmiconfig('lockfile-lint', {
+    const explorer = lilconfig('lockfile-lint', {
       searchPlaces: [
         'package.json',
         '.lockfile-lintrc',
@@ -20,20 +28,30 @@ module.exports = async (argv, exitProcess = false, searchFrom = process.cwd()) =
         'lockfile-lint.config.js',
         'lockfile-lint.config.cjs',
         'lockfile-lint.config.mjs'
-      ]
+      ],
+      loaders: {
+        '.json': jsonLoader,
+        '.yaml': yamlLoader,
+        '.yml': yamlLoader,
+        noExt: yamlLoader
+      },
+      // only search in searchDir itself, without traversing up the
+      // directory tree, matching cosmiconfig@9's default search strategy
+      stopDir: searchDir
     })
-    cosmiconfigResult = await explorer.search(searchFrom)
+    searchResult = await explorer.search(searchDir)
   } catch (err) {
     debug(`error encountered while loading configuration: ${err}`)
   }
 
   let fileConfig = {}
-  if (cosmiconfigResult) {
-    fileConfig = cosmiconfigResult.config
+  if (searchResult && searchResult.config != null) {
+    fileConfig = searchResult.config
+    if (Object.prototype.hasOwnProperty.call(fileConfig, '$import')) {
+      throw new Error(`${searchResult.filepath}: $import is unsupported. Inline the imported settings in this config.`)
+    }
     debug(
-      `loaded the following config from ${cosmiconfigResult.filepath}: ${JSON.stringify(
-        fileConfig
-      )}`
+      `loaded the following config from ${searchResult.filepath}: ${JSON.stringify(fileConfig)}`
     )
   }
 

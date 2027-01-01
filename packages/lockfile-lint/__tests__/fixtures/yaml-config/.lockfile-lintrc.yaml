@@ -1,0 +1,5 @@
+defaults: &defaults
+  path: yarn.lock
+  validate-https: true
+<<: *defaults
+type: yarn

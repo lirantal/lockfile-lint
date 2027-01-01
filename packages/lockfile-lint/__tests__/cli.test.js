@@ -404,8 +404,23 @@ describe('CLI tests', () => {
     })
   })
 
-  describe('cosmiconfig integration', () => {
-    test('options are loaded from cosmiconfig files', done => {
+  describe('config file integration', () => {
+    test('fails when configuration uses $import', done => {
+      const lintProcess = childProcess.spawn('node', [cliExecPath, '-p', '../yarn-only-https.lock'], {
+        cwd: path.join(__dirname, 'fixtures/imported-config')
+      })
+      let stderr = ''
+      lintProcess.stderr.on('data', chunk => {
+        stderr += chunk
+      })
+      lintProcess.on('close', exitCode => {
+        expect(stderr).toContain('$import is unsupported')
+        expect(exitCode).toBe(1)
+        done()
+      })
+    })
+
+    test('options are loaded from config files', done => {
       const lintProcess = childProcess.spawn('node', [cliExecPath], {
         cwd: path.join(__dirname, 'fixtures/valid-config')
       })

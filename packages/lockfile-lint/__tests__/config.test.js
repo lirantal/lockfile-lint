@@ -109,8 +109,27 @@ describe('config', () => {
     })
   })
 
-  describe('cosmiconfig integration', () => {
-    it('options are loaded from cosmiconfig files', async () => {
+  describe('config file integration', () => {
+    test.each(['yaml-config', 'yml-config', 'extensionless-config'])(
+      'loads YAML configuration from %s',
+      async fixture => {
+        expect(
+          await loadConfig(['lockfile-lint.js'], false, path.join(__dirname, 'fixtures', fixture))
+        ).toEqual(expect.objectContaining({path: 'yarn.lock', type: 'yarn', validateHttps: true}))
+      }
+    )
+
+    it('does not load configuration from the parent directory', async () => {
+      const config = await loadConfig(
+        ['lockfile-lint.js', '--path', 'yarn.lock'],
+        false,
+        path.relative(process.cwd(), path.join(__dirname, 'fixtures/valid-config/child'))
+      )
+
+      expect(config.validateHttps).toBeUndefined()
+    })
+
+    it('options are loaded from config files', async () => {
       expect(
         await loadConfig(['lockfile-lint.js'], false, path.join(__dirname, 'fixtures/valid-config'))
       ).toEqual(
