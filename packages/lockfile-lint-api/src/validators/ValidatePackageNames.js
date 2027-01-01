@@ -62,7 +62,19 @@ module.exports = class ValidatePackageNames {
         if (!isPassing) {
           validationResult.errors.push({
             message: `detected resolved URL for package with a different name: ${packageNameOnly}\n    expected: ${packageNameOnly}\n    actual: ${packageNameFromResolved}\n`,
-            package: packageNameOnly
+            package: packageNameOnly,
+            evidence: {
+              resolved: packageMetadata.resolved,
+              expectedPackageName: packageNameOnly,
+              actualPackageName: packageNameFromResolved
+            },
+            expected: {
+              packageName: packageNameOnly,
+              aliases: packageNameAliasPairs
+            },
+            explanation: 'Resolved package source appears to point to a different package name.',
+            nextSteps: 'Inspect dependency aliasing or intentionally update the allowed package name aliases.',
+            category: 'policyViolation'
           })
         }
       } catch (error) {

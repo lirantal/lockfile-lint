@@ -32,7 +32,16 @@ module.exports = class ValidateUrl {
             message: `detected invalid url(s) for package: ${packageName}\n    expected: ${allowedUrls}\n    actual: ${
               packageMetadata.resolved
             }\n`,
-            package: packageName
+            package: packageName,
+            evidence: {
+              resolved: packageMetadata.resolved
+            },
+            expected: {
+              allowedUrls
+            },
+            explanation: 'Resolved package URL is outside the configured allowed URL policy.',
+            nextSteps: 'Use a package source from an allowed URL or intentionally update the allowed URL policy.',
+            category: 'policyViolation'
           })
         }
       } catch (error) {

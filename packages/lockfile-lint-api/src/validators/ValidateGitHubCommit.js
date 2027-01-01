@@ -3,16 +3,34 @@
 const {githubSource} = require('../common/GitHubSource')
 const {configuration, createVerifier} = require('../common/GitHubClient')
 
+function categoryForCode (code) {
+  return code === 'UNVERIFIABLE' ? 'lookupFailure' : 'policyViolation'
+}
+
 function finding (source, code, reason, branch) {
   const {name, host, repository, sha} = source
+  const checkedBranch = branch ? 'refs/heads/' + branch : 'repository default'
   const message = [
     reason,
     '    Package: ' + name,
     '    Repository: ' + host + '/' + (repository || '(invalid)'),
     '    Commit: ' + (sha || '(full SHA required)'),
-    '    Branch: ' + (branch ? 'refs/heads/' + branch : 'repository default')
+    '    Branch: ' + checkedBranch
   ].join('\n')
-  return {name, host, repository, sha, code, message}
+  return {
+    name,
+    package: name,
+    host,
+    repository,
+    sha,
+    pinnedSha: sha,
+    branch: branch || null,
+    checkedBranch,
+    reason,
+    category: categoryForCode(code),
+    code,
+    message
+  }
 }
 
 function evaluate ({sources, skippedImplicitRegistries}, lookup) {

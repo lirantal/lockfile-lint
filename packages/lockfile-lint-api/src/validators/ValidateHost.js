@@ -58,7 +58,17 @@ module.exports = class ValidateHost {
               message: `detected invalid host(s) for package: ${packageName}\n    expected: ${allowedHosts}\n    actual: ${
                 packageResolvedURL.host
               }\n`,
-              package: packageName
+              package: packageName,
+              evidence: {
+                resolved: packageMetadata.resolved,
+                host: packageResolvedURL.host
+              },
+              expected: {
+                allowedHosts
+              },
+              explanation: 'Resolved package host is outside the configured allowed host policy.',
+              nextSteps: 'Use a package source from an allowed host or intentionally update the allowed host policy.',
+              category: 'policyViolation'
             })
           }
         }
