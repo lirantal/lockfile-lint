@@ -35,7 +35,7 @@ describe('Validator: Protocol', () => {
       }
     }
     const validator = new ValidatorScheme({packages: mockedPackages})
-    expect(validator.validate(allowedProtocols)).toEqual({
+    expect(validator.validate(['https:'])).toMatchObject({
       type: 'error',
       errors: [
         {

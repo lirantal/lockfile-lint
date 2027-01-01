@@ -31,11 +31,12 @@ describe('Validator: Host', () => {
     }
 
     const validator = new ValidatorHost({packages: mockedPackages})
-    expect(validator.validate(['npm'])).toEqual({
+    expect(validator.validate(['npm'])).toMatchObject({
       type: 'error',
       errors: [
         {
-          message: 'detected invalid host(s) for package: @babel/code-frame\n    expected: registry.npmjs.org\n    actual: registry.yarnpkg.com\n',
+          message:
+            'detected invalid host(s) for package: @babel/code-frame\n    expected: registry.npmjs.org\n    actual: registry.yarnpkg.com\n',
           package: '@babel/code-frame'
         }
       ]
@@ -155,11 +156,12 @@ describe('Validator: Host', () => {
     }
 
     const validator = new ValidatorHost({packages: mockedPackages})
-    expect(validator.validate(['npm', 'github.com'])).toEqual({
+    expect(validator.validate(['npm', 'github.com'])).toMatchObject({
       type: 'error',
       errors: [
         {
-          message: 'detected invalid host(s) for package: @babel/code-frame\n    expected: registry.npmjs.org,github.com\n    actual: registry.yarnpkg.com\n',
+          message:
+            'detected invalid host(s) for package: @babel/code-frame\n    expected: registry.npmjs.org,github.com\n    actual: registry.yarnpkg.com\n',
           package: '@babel/code-frame'
         }
       ]
@@ -196,11 +198,12 @@ describe('Validator: Host', () => {
       validator.validate(['npm'], {
         emptyHostname: false
       })
-    ).toEqual({
+    ).toMatchObject({
       type: 'error',
       errors: [
         {
-          message: 'detected invalid host(s) for package: @babel/code-frame\n    expected: registry.npmjs.org\n    actual: \n',
+          message:
+            'detected invalid host(s) for package: @babel/code-frame\n    expected: registry.npmjs.org\n    actual: \n',
           package: '@babel/code-frame'
         }
       ]

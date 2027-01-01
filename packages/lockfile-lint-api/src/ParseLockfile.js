@@ -113,10 +113,10 @@ class ParseLockfile {
 
   /**
    * Synchronously parses a lockfile
-   * @param {{includeSources?: boolean}} [options] Include raw source declarations and resolutions.
+   * @param {{includeSources?: boolean, includeEntryKeys?: boolean}} [options] Include raw sources and optionally their normalized keys.
    * @return {object} parsed file
    */
-  parseSync ({includeSources = false} = {}) {
+  parseSync ({includeSources = false, includeEntryKeys = false} = {}) {
     const lockfileParser = this.resolvePkgMgrForLockfile()
     if (!lockfileParser) {
       if (this.isLockfileTypeGiven()) {
@@ -141,7 +141,7 @@ class ParseLockfile {
       }
     }
 
-    return lockfileParser.call(this, file, includeSources)
+    return lockfileParser.call(this, file, includeSources, includeEntryKeys)
   }
 
   resolvePkgMgrForLockfile () {
@@ -183,7 +183,7 @@ class ParseLockfile {
     return lockfileResolverByFilename[baseFilename]
   }
 
-  parseYarnLockfile (lockfileBuffer, includeSources) {
+  parseYarnLockfile (lockfileBuffer, includeSources, includeEntryKeys) {
     let parsedFile
     try {
       parsedFile = yarnParseAndVerify(lockfileBuffer)
@@ -191,27 +191,36 @@ class ParseLockfile {
       throw new ParsingError(PARSE_YARNLOCKFILE_FAILED, this.options.lockfilePath, error)
     }
     if (includeSources) {
-      parsedFile.sources = collectSources(parsedFile.object, {berry: parsedFile.format === 'yarn-berry'})
+      parsedFile.sources = collectSources(parsedFile.object, {
+        berry: parsedFile.format === 'yarn-berry',
+        entryKeyFor: includeEntryKeys ? key => key : undefined
+      })
     }
     return parsedFile
   }
 
-  parsePnpmLockfile (lockfileBuffer, includeSources) {
+  parsePnpmLockfile (lockfileBuffer, includeSources, includeEntryKeys) {
     try {
       const parsed = parsePnpm(lockfileBuffer)
       if (includeSources) {
         // Only the normalized resolution describes the pnpm download source.
-        parsed.sources = Object.entries(parsed.object).map(([name, metadata]) =>
-          metadata.implicitRegistry ? {name, implicitRegistry: true} : {name, value: metadata.resolved}
-        )
+        parsed.sources = Object.entries(parsed.object).map(([name, metadata]) => {
+          if (metadata.implicitRegistry) return {name, implicitRegistry: true}
+          const source = {name, value: metadata.resolved}
+          return includeEntryKeys ? Object.assign(source, {entryKey: name}) : source
+        })
       }
       return parsed
     } catch (error) {
-      throw new ParsingError(ERROR_MESSAGES.PARSE_PNPMLOCKFILE_FAILED, this.options.lockfilePath, error)
+      throw new ParsingError(
+        ERROR_MESSAGES.PARSE_PNPMLOCKFILE_FAILED,
+        this.options.lockfilePath,
+        error
+      )
     }
   }
 
-  parseNpmLockfile (lockfileBuffer, includeSources) {
+  parseNpmLockfile (lockfileBuffer, includeSources, includeEntryKeys) {
     let sources
     let flattenedDepTree
     try {
@@ -233,12 +242,17 @@ class ParseLockfile {
         npmDepsTree = packageJsonParsed.packages
       }
 
-      if (includeSources) {
-        sources = collectSources(npmDepsTree || {}, {npmTable: npmDepsTree === packageJsonParsed.packages})
-      }
+      const npmTable = npmDepsTree === packageJsonParsed.packages
+      const entryKeys = includeSources && includeEntryKeys ? new WeakMap() : undefined
       flattenedDepTree = npmDepsTree
-        ? this._flattenNpmDepsTree(npmDepsTree, {}, npmDepsTree === packageJsonParsed.packages)
+        ? this._flattenNpmDepsTree(npmDepsTree, {}, npmTable, undefined, entryKeys)
         : {}
+      if (includeSources) {
+        sources = collectSources(npmDepsTree || {}, {
+          npmTable,
+          entryKeyFor: entryKeys ? (key, metadata) => entryKeys.get(metadata) : undefined
+        })
+      }
     } catch (error) {
       throw new ParsingError(PARSE_NPMLOCKFILE_FAILED, this.options.lockfilePath, error)
     }
@@ -267,7 +281,7 @@ class ParseLockfile {
     return false
   }
 
-  _flattenNpmDepsTree (npmDepsTree, npmDepMap, isPackageTable, bundler) {
+  _flattenNpmDepsTree (npmDepsTree, npmDepMap, isPackageTable, bundler, entryKeys) {
     for (const [depName, depMetadata] of Object.entries(npmDepsTree)) {
       // only evaluate dependency metadata if it's an object with actual metadata
       // @TODO potentially, this entry can be just a dependency name and version
@@ -319,7 +333,9 @@ class ParseLockfile {
         debug(`dependency full name: ${depName}`)
         const depNameClean = this.extractedPackageName(depName)
 
-        npmDepMap[`${depNameClean}@${depMetadata.version}-${hashedDepValues}`] = depMetadataShortend
+        const entryKey = `${depNameClean}@${depMetadata.version}-${hashedDepValues}`
+        npmDepMap[entryKey] = depMetadataShortend
+        if (entryKeys) entryKeys.set(depMetadata, entryKey)
 
         const nestedDepsTree = depMetadata.dependencies
 
@@ -328,7 +344,8 @@ class ParseLockfile {
             nestedDepsTree,
             npmDepMap,
             false,
-            isBundled(depMetadata) ? bundler : depMetadataShortend
+            isBundled(depMetadata) ? bundler : depMetadataShortend,
+            entryKeys
           )
         }
       }

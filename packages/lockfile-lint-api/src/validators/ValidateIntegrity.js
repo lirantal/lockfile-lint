@@ -27,7 +27,23 @@ module.exports = class ValidateIntegrity {
     if (options && options.integrityStrict && this.format === 'yarn-berry') {
       return {
         type: 'error',
-        errors: [{message: YARN_BERRY_STRICT_ERROR, unsupportedFormat: true}]
+        errors: [
+          {
+            message: YARN_BERRY_STRICT_ERROR,
+            unsupportedFormat: true,
+            evidence: {
+              format: this.format
+            },
+            expected: {
+              supportedFormats: ['npm', 'Yarn Classic', 'pnpm 9.x']
+            },
+            explanation:
+              'Strict integrity validation requires integrity metadata, but Yarn Berry lockfiles use checksum metadata instead.',
+            nextSteps:
+              'Use non-strict integrity validation for Yarn Berry lockfiles or validate integrity with tooling that supports Yarn Berry checksums.',
+            category: 'unsupportedFormat'
+          }
+        ]
       }
     }
     const excludedPackages = options && options.integrityExclude ? options.integrityExclude : []
@@ -53,9 +69,22 @@ module.exports = class ValidateIntegrity {
             packageMetadata.integrity == null || packageMetadata.integrity === ''
               ? 'missing integrity'
               : 'invalid integrity'
+          const evidence = {reason}
+          if (typeof packageMetadata.integrity === 'string') {
+            evidence.integrity = packageMetadata.integrity
+          }
           validationResult.errors.push({
             message: `detected ${reason} for package: ${packageName}\n    expected: a complete sha512 integrity hash\n`,
-            package: packageName
+            package: packageName,
+            evidence,
+            expected: {
+              integrity: 'a complete sha512 integrity hash'
+            },
+            explanation:
+              'Package integrity metadata is missing or does not satisfy the strict integrity policy.',
+            nextSteps:
+              'Regenerate or update the lockfile with complete sha512 integrity metadata for this package.',
+            category: 'policyViolation'
           })
         }
         continue
@@ -73,7 +102,17 @@ module.exports = class ValidateIntegrity {
         if (!isSha512(packageMetadata)) {
           validationResult.errors.push({
             message: `detected invalid integrity hash type for package: ${packageName}\n    expected: sha512\n    actual: ${packageMetadata.integrity}\n`,
-            package: packageName
+            package: packageName,
+            evidence: {
+              integrity: packageMetadata.integrity
+            },
+            expected: {
+              integrity: 'sha512'
+            },
+            explanation: 'Package integrity metadata does not include a sha512 hash.',
+            nextSteps:
+              'Regenerate or update the lockfile with sha512 integrity metadata for this package.',
+            category: 'policyViolation'
           })
         }
       } catch (error) {

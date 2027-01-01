@@ -1,7 +1,15 @@
 'use strict'
 
 const path = require('path')
-const {ParseLockfile, ValidateIntegrity, ValidateHost, ValidateHttps, ValidateScheme, ValidateUrl, ValidatePackageNames} = require('..')
+const {
+  ParseLockfile,
+  ValidateIntegrity,
+  ValidateHost,
+  ValidateHttps,
+  ValidateScheme,
+  ValidateUrl,
+  ValidatePackageNames
+} = require('..')
 const {ParsingError} = require('../src/common/ParsingError')
 
 function parse (lockfileText) {
@@ -25,14 +33,18 @@ describe('pnpm v9', () => {
     expect(Object.getPrototypeOf(object)).toBeNull()
     expect(Object.keys(object)).toEqual(['@scope/demo@1.0.0', 'other@2.0.0'])
     expect(object['@scope/demo@1.0.0']).toEqual({
-      version: '1.0.0', integrity: expect.stringMatching(/^sha512-/), implicitRegistry: true
+      version: '1.0.0',
+      integrity: expect.stringMatching(/^sha512-/),
+      implicitRegistry: true
     })
     expect(object['other@2.0.0'].resolved).toBe('http://mirror.example.org/other.tgz')
     const integrity = new ValidateIntegrity({packages: object, format})
     for (const integrityStrict of [false, true]) {
       const result = integrity.validate({integrityStrict})
       expect(result.errors.map(e => e.package)).toEqual(['other@2.0.0'])
-      expect(integrity.validate({integrityStrict, integrityExclude: ['other']}).type).toBe('success')
+      expect(integrity.validate({integrityStrict, integrityExclude: ['other']}).type).toBe(
+        'success'
+      )
     }
   })
 
@@ -41,9 +53,15 @@ describe('pnpm v9', () => {
   })
 
   test.each([
-    'lockfileVersion: 6.0', 'lockfileVersion: 13.0', 'lockfileVersion: 9.x',
-    'packages: {}', '[]', 'bad: [', 'lockfileVersion: 9.0\npackages: null',
-    'lockfileVersion: 9.0\npackages: []', 'lockfileVersion: 9.0\npackages: {foo: {}}',
+    'lockfileVersion: 6.0',
+    'lockfileVersion: 13.0',
+    'lockfileVersion: 9.x',
+    'packages: {}',
+    '[]',
+    'bad: [',
+    'lockfileVersion: 9.0\npackages: null',
+    'lockfileVersion: 9.0\npackages: []',
+    'lockfileVersion: 9.0\npackages: {foo: {}}',
     'lockfileVersion: 9.0\npackages: {}\npackages: {}',
     'lockfileVersion: 9.0\n---\nlockfileVersion: 9.0'
   ])('rejects unsupported or ambiguous input %s', text => {
@@ -51,9 +69,14 @@ describe('pnpm v9', () => {
   })
 
   test.each([
-    '[]', '{}', '{integrity: []}', '{tarball: bad}', '{tarball: "https://"}',
+    '[]',
+    '{}',
+    '{integrity: []}',
+    '{tarball: bad}',
+    '{tarball: "https://"}',
     '{tarball: "https://one.test", tarball: "https://two.test"}',
-    '{type: unknown, integrity: sha512-x}', '{type: git, repo: git://example.org/pkg}',
+    '{type: unknown, integrity: sha512-x}',
+    '{type: git, repo: git://example.org/pkg}',
     '{type: directory, directory: ., tarball: "http://example.org/x"}',
     '{repo: "https://example.org/a", integrity: sha512-x}'
   ])('rejects malformed or conflicting resolution %s', resolution => {
@@ -77,8 +100,11 @@ describe('pnpm resolution policies', () => {
     const host = new ValidateHost({packages})
     const url = new ValidateUrl({packages})
     for (const result of [
-      host.validate(['npm']), url.validate([]), new ValidateHttps({packages}).validate(),
-      new ValidateScheme({packages}).validate(['https:']), new ValidatePackageNames({packages}).validate()
+      host.validate(['npm']),
+      url.validate([]),
+      new ValidateHttps({packages}).validate(),
+      new ValidateScheme({packages}).validate(['https:']),
+      new ValidatePackageNames({packages}).validate()
     ]) {
       expect(result).toEqual({type: 'success', errors: [], skippedImplicitRegistries: 1})
     }
@@ -101,29 +127,47 @@ describe('pnpm resolution policies', () => {
   test.each([
     ['{type: directory, directory: ../lib}', 'file:../lib', true],
     [`{type: git, repo: file:///repo, commit: ${commit}}`, `file:///repo#${commit}`, true],
-    [`{type: git, repo: git+ssh://git@example.org/demo, commit: ${commit}}`, `git+ssh://git@example.org/demo#${commit}`, true],
+    [
+      `{type: git, repo: git+ssh://git@example.org/demo, commit: ${commit}}`,
+      `git+ssh://git@example.org/demo#${commit}`,
+      true
+    ],
     ['{type: binary, url: "https://example.org/bin"}', 'https://example.org/bin', false],
     ['{tarball: "file:archive"}', 'file:archive', false],
-    [`{tarball: "https://github.com/demo/demo#${commit}"}`, `https://github.com/demo/demo#${commit}`, false]
+    [
+      `{tarball: "https://github.com/demo/demo#${commit}"}`,
+      `https://github.com/demo/demo#${commit}`,
+      false
+    ]
   ])('keeps source and strict integrity semantics for %s', (resolution, resolved, exempt) => {
     const packages = entry(resolution)
     expect(packages['demo@1.0.0'].resolved).toBe(resolved)
-    expect(new ValidateIntegrity({packages}).validateSingle('demo@1.0.0', {integrityStrict: true})).toBe(exempt)
-    expect(new ValidateScheme({packages}).validate([new URL(resolved).protocol]).type).toBe('success')
+    expect(
+      new ValidateIntegrity({packages}).validateSingle('demo@1.0.0', {integrityStrict: true})
+    ).toBe(exempt)
+    expect(new ValidateScheme({packages}).validate([new URL(resolved).protocol]).type).toBe(
+      'success'
+    )
   })
 
   test.each([
-    '{tarball: "ftp://example.org/a"}', '{tarball: "git+ssh:foo"}',
+    '{tarball: "ftp://example.org/a"}',
+    '{tarball: "git+ssh:foo"}',
     '{type: git, repo: "https://example.org/repo#main", commit: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}',
     '{type: git, repo: "https://example.org/repo", commit: main}',
     '{type: directory, directory: "//["}',
-    '{type: binary, url: []}', '{type: directory, directory: ""}', '{<<: {integrity: sha512-x}}'
+    '{type: binary, url: []}',
+    '{type: directory, directory: ""}',
+    '{<<: {integrity: sha512-x}}'
   ])('rejects ambiguous sources %s', resolution => {
     expect(() => entry(resolution)).toThrow(ParsingError)
   })
 
   test('rejects malformed package metadata', () => {
-    for (const value of ['{bad: {resolution: {integrity: x}}}', '{demo@1: {version: [], resolution: {integrity: x}}}']) {
+    for (const value of [
+      '{bad: {resolution: {integrity: x}}}',
+      '{demo@1: {version: [], resolution: {integrity: x}}}'
+    ]) {
       expect(() => parse(`lockfileVersion: 9.0\npackages: ${value}`)).toThrow(ParsingError)
     }
   })
@@ -131,17 +175,22 @@ describe('pnpm resolution policies', () => {
 
 test('rejects truncated lockfiles and orphan snapshots', () => {
   expect(() => parse('lockfileVersion: 9.0')).toThrow(ParsingError)
-  expect(() => parse('lockfileVersion: 9.0\npackages: {}\nsnapshots: {demo@1: {}}')).toThrow(ParsingError)
+  expect(() => parse('lockfileVersion: 9.0\npackages: {}\nsnapshots: {demo@1: {}}')).toThrow(
+    ParsingError
+  )
 })
 
-test.each(['[]', 'null', 'invalid', ''])('rejects non-mapping snapshots (%s) with valid packages', value => {
-  const text = `lockfileVersion: 9.0
+test.each(['[]', 'null', 'invalid', ''])(
+  'rejects non-mapping snapshots (%s) with valid packages',
+  value => {
+    const text = `lockfileVersion: 9.0
 packages:
   demo@1.0.0:
     resolution: {integrity: sha512-demo}
 snapshots: ${value}`
-  expect(() => parse(text)).toThrow(ParsingError)
-})
+    expect(() => parse(text)).toThrow(ParsingError)
+  }
+)
 
 test('validates importers even when a package table exists', () => {
   expect(() => parse('lockfileVersion: 9.0\npackages: {}\nimporters: []')).toThrow(ParsingError)

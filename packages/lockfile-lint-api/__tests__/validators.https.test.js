@@ -28,7 +28,7 @@ describe('Validator: HTTPS', () => {
     }
 
     const validator = new ValidatorHTTPS({packages: mockedPackages})
-    expect(validator.validate()).toEqual({
+    expect(validator.validate()).toMatchObject({
       type: 'error',
       errors: [
         {

@@ -30,10 +30,18 @@ module.exports = class ValidateHttps {
 
         if (packageResolvedURL.protocol !== HTTPS_PROTOCOL) {
           validationResult.errors.push({
-            message: `detected invalid protocol for package: ${packageName}\n    expected: ${HTTPS_PROTOCOL}\n    actual: ${
-              packageResolvedURL.protocol
-            }\n`,
-            package: packageName
+            message: `detected invalid protocol for package: ${packageName}\n    expected: ${HTTPS_PROTOCOL}\n    actual: ${packageResolvedURL.protocol}\n`,
+            package: packageName,
+            evidence: {
+              resolved: packageMetadata.resolved,
+              protocol: packageResolvedURL.protocol
+            },
+            expected: {
+              protocol: HTTPS_PROTOCOL
+            },
+            explanation: 'Resolved package source uses a non-HTTPS protocol.',
+            nextSteps: 'Use an HTTPS registry or source URL for this package.',
+            category: 'policyViolation'
           })
         }
       } catch (error) {

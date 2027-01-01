@@ -20,6 +20,130 @@ describe('Main CLI logic', () => {
   )
 
   describe('Invoking validators should handle errors and defaults', () => {
+    test('collects findings without immediately logging validation errors', async () => {
+      const lockfilePath = path.join(__dirname, '/fixtures/yarn-only-http.lock')
+      const lockfileType = 'yarn'
+      const validators = [
+        {
+          name: 'validateHttps',
+          displayName: 'HTTPS source verification',
+          commandArgument: '--validate-https',
+          options: []
+        }
+      ]
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
+
+      try {
+        const result = await main.runValidators({
+          path: lockfilePath,
+          type: lockfileType,
+          validators,
+          collectFindings: true
+        })
+
+        expect(errorSpy).not.toHaveBeenCalled()
+        expect(result).toMatchObject({
+          validatorFailures: 2,
+          validatorCount: 1,
+          validatorSuccesses: 0,
+          unverifiableFailures: 0,
+          unsupportedFormatFailures: 0
+        })
+        expect(result.findings).toHaveLength(2)
+        expect(result.findings[0]).toMatchObject({
+          lockfilePath,
+          validatorName: 'validateHttps',
+          displayName: 'HTTPS source verification',
+          commandArgument: '--validate-https',
+          package: 'debug@^4.1.1',
+          validationError: {
+            package: 'debug@^4.1.1',
+            evidence: {
+              protocol: 'http:'
+            },
+            expected: {
+              protocol: 'https:'
+            },
+            category: 'policyViolation'
+          }
+        })
+        expect(result.findings[0].validationError.message).toContain(
+          'detected invalid protocol for package: debug@^4.1.1'
+        )
+      } finally {
+        errorSpy.mockRestore()
+      }
+    })
+
+    test('default validation mode still logs each validation error immediately', async () => {
+      const lockfilePath = path.join(__dirname, '/fixtures/yarn-only-http.lock')
+      const lockfileType = 'yarn'
+      const validators = [
+        {
+          name: 'validateHttps',
+          options: []
+        }
+      ]
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {})
+
+      try {
+        const result = await main.runValidators({
+          path: lockfilePath,
+          type: lockfileType,
+          validators
+        })
+
+        expect(errorSpy).toHaveBeenCalledTimes(2)
+        expect(errorSpy.mock.calls[0][0]).toContain(
+          'detected invalid protocol for package: debug@^4.1.1'
+        )
+        expect(result.findings).toBeUndefined()
+        expect(result.validatorFailures).toEqual(2)
+      } finally {
+        errorSpy.mockRestore()
+      }
+    })
+
+    test('collection mode preserves failure classifications and skips unknown validators', async () => {
+      const lockfilePath = path.join(
+        __dirname,
+        '../../lockfile-lint-api/__tests__/__fixtures__/yarnberry.lock'
+      )
+      const result = await main.runValidators({
+        path: lockfilePath,
+        type: 'yarn',
+        validators: [
+          {name: `unknown-validator-function-${Math.random().toString(36)}`},
+          {
+            name: 'validateIntegrity',
+            displayName: 'Strict integrity metadata verification',
+            commandArgument: '--validate-integrity-strict',
+            options: {integrityStrict: true}
+          }
+        ],
+        collectFindings: true
+      })
+
+      expect(result).toMatchObject({
+        validatorFailures: 1,
+        validatorCount: 1,
+        validatorSuccesses: 0,
+        unsupportedFormatFailures: 1,
+        unverifiableFailures: 0
+      })
+      expect(result.findings).toHaveLength(1)
+      expect(result.findings[0]).toMatchObject({
+        lockfilePath,
+        validatorName: 'validateIntegrity',
+        displayName: 'Strict integrity metadata verification',
+        commandArgument: '--validate-integrity-strict',
+        validationError: {
+          unsupportedFormat: true,
+          category: 'unsupportedFormat'
+        }
+      })
+    })
+
     test('when no validator function is provided expect to fail', async () => {
       const lockfilePath = path.join(__dirname, '/fixtures/yarn-only-http.lock')
       const lockfileType = 'yarn'
@@ -42,7 +166,9 @@ describe('Main CLI logic', () => {
     })
 
     test('should handle exceptions when validators arent provided for runValidators method', async () => {
-      await expect(main.runValidators()).rejects.toThrow('provided object must have a validators array list')
+      await expect(main.runValidators()).rejects.toThrow(
+        'provided object must have a validators array list'
+      )
     })
 
     test('should handle unknown validator function name gracefully', async () => {
@@ -294,4 +420,37 @@ describe('Main CLI logic', () => {
       expect(result.validatorSuccesses).toEqual(1)
     })
   })
+})
+
+test('groups GitHub and package-name findings with other checks by npm entry', async () => {
+  const {renderDiagnostics} = require('../src/diagnostics')
+  const result = await main.runValidators({
+    path: path.join(__dirname, 'fixtures/package-lock-diagnostic-entries.json'),
+    type: 'npm',
+    collectFindings: true,
+    validators: [
+      {name: 'validateGithubCommits'},
+      {name: 'ValidatePackageNames'},
+      {name: 'validateHttps'}
+    ]
+  })
+  expect(result.findings.map(({package: name}) => name).slice(0, 3)).toEqual([
+    'demo',
+    'demo',
+    'demo'
+  ])
+  expect(result.validatorFailures).toBe(6)
+  const groups = renderDiagnostics({findings: result.findings})
+    .join('\n')
+    .split('\n  Package: ')
+  expect(groups).toHaveLength(4)
+  expect(groups[1]).toMatch(/^demo\n/)
+  expect(groups[1]).toContain('Check: validateGithubCommits')
+  expect(groups[1]).toContain('Check: validateHttps')
+  expect(groups[2]).toMatch(/^demo@2\.0\.0-/)
+  expect(groups[2]).toContain('Check: ValidatePackageNames')
+  expect(groups[2]).toContain('Check: validateHttps')
+  expect(groups[3]).toMatch(/^demo@3\.0\.0-/)
+  expect(groups[3]).toContain('Check: ValidatePackageNames')
+  expect(groups[3]).toContain('Check: validateHttps')
 })

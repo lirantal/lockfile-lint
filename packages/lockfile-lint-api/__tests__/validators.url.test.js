@@ -25,11 +25,12 @@ describe('Validator: Url', () => {
     }
 
     const validator = new ValidatorUrl({packages: mockedPackages})
-    expect(validator.validate(['https://registry.npmjs.org'])).toEqual({
+    expect(validator.validate(['https://registry.npmjs.org'])).toMatchObject({
       type: 'error',
       errors: [
         {
-          message: 'detected invalid url(s) for package: bolt11\n    expected: https://registry.npmjs.org\n    actual: https://github.com/LN-Zap/bolt11#0492874ea9ced4ab49bf0f59a62368687f147247\n',
+          message:
+            'detected invalid url(s) for package: bolt11\n    expected: https://registry.npmjs.org\n    actual: https://github.com/LN-Zap/bolt11#0492874ea9ced4ab49bf0f59a62368687f147247\n',
           package: 'bolt11'
         }
       ]

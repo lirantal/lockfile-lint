@@ -40,6 +40,9 @@ Supported lockfiles:
 - yarn's `yarn.lock`
 - pnpm's `pnpm-lock.yaml` (lockfile format 9.x)
 
+Grouped diagnostics omit URL user information, query strings, and fragments.
+Control characters in findings are displayed as escape sequences.
+
 ## pnpm
 
 ```bash

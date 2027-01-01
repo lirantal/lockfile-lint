@@ -58,14 +58,16 @@ describe('CLI tests', () => {
     })
   })
 
-  test('Linting a file that has wrong host should display an error message and use exit code 1', done => {
+  test('Linting a file that has wrong host should display grouped diagnostics and use exit code 1', done => {
     const process = childProcess.spawn('node', [
       cliExecPath,
       '--type',
       'yarn',
       '--path',
       '__tests__/fixtures/yarn-only-http.lock',
-      '--validate-https'
+      '--validate-https',
+      '--format',
+      'plain'
     ])
 
     let output = ''
@@ -73,14 +75,15 @@ describe('CLI tests', () => {
       output += chunk
     })
 
-    process.stdout.on('close', exit => {
-      expect(output).toContain(
-        'detected invalid protocol for package: debug@^4.1.1\n    expected: https:\n    actual: http:\n'
-      )
-      expect(output).toContain(
-        'detected invalid protocol for package: ms@^2.1.1\n    expected: https:\n    actual: http:\n'
-      )
+    process.on('close', exitCode => {
+      expect(output).toContain('Lockfile diagnostics: __tests__/fixtures/yarn-only-http.lock')
+      expect(output).toContain('Package: debug@^4.1.1')
+      expect(output).toContain('Check: HTTPS source verification (--validate-https)')
+      expect(output).toContain('protocol: http:')
+      expect(output).toContain('protocol: https:')
+      expect(output).toContain('Package: ms@^2.1.1')
       expect(output).toContain('Error: security issues detected!')
+      expect(exitCode).toBe(1)
       done()
     })
   })
@@ -145,7 +148,8 @@ describe('CLI tests', () => {
     })
 
     process.on('close', exitCode => {
-      expect(output.indexOf('detected resolved URL for package with a different name')).not.toBe(-1)
+      expect(output).toContain('Package name verification (--validate-package-names)')
+      expect(output).toContain('actual package name')
       expect(exitCode).toBe(1)
       done()
     })
@@ -169,7 +173,8 @@ describe('CLI tests', () => {
     })
 
     process.on('close', exitCode => {
-      expect(output.indexOf('detected invalid integrity hash type for package')).not.toBe(-1)
+      expect(output).toContain('Integrity metadata verification (--validate-integrity)')
+      expect(output).toContain('integrity: sha1-')
       expect(exitCode).toBe(1)
       done()
     })
@@ -366,15 +371,12 @@ describe('CLI tests', () => {
     })
 
     process.on('close', exitCode => {
-      expect(output).toMatch(
-        /detected resolved URL for package with a different name: string-width-cjs/
-      )
-      expect(output).toMatch(
-        /detected resolved URL for package with a different name: strip-ansi-cjs/
-      )
-      expect(output).toMatch(
-        /detected resolved URL for package with a different name: wrap-ansi-cjs/
-      )
+      expect(output).toMatch(/Package: string-width-cjs/)
+      expect(output).toMatch(/Package: strip-ansi-cjs/)
+      expect(output).toMatch(/Package: wrap-ansi-cjs/)
+      expect(output).toMatch(/actual package name: string-width/)
+      expect(output).toMatch(/actual package name: strip-ansi/)
+      expect(output).toMatch(/actual package name: wrap-ansi/)
       expect(output).toMatch(/Error: security issues detected!/)
       expect(exitCode).toBe(1)
       done()
@@ -479,14 +481,21 @@ describe('Validator managers:', () => {
       type: 'yarn',
       validatorValues: ['yarn']
     })
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       type: 'error',
       errors: [
         {
           message:
             'detected invalid host(s) for package: bolt11@https://github.com/LN-Zap/bolt11#0492874ea9ced4ab49bf0f59a62368687f147247\n    expected: registry.yarnpkg.com\n    actual: github.com\n',
           package:
-            'bolt11@https://github.com/LN-Zap/bolt11#0492874ea9ced4ab49bf0f59a62368687f147247'
+            'bolt11@https://github.com/LN-Zap/bolt11#0492874ea9ced4ab49bf0f59a62368687f147247',
+          evidence: {
+            host: 'github.com'
+          },
+          expected: {
+            allowedHosts: ['registry.yarnpkg.com']
+          },
+          category: 'policyViolation'
         }
       ]
     })
@@ -499,13 +508,23 @@ describe('Validator managers:', () => {
       validatorValues: ['https://github.com/LN-Zap/bolt11#0492874ea9ced4ab49bf0f59a62368687f147247']
     })
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       type: 'error',
       errors: [
         {
           message:
             'detected invalid url(s) for package: ms@^2.1.1\n    expected: https://github.com/LN-Zap/bolt11#0492874ea9ced4ab49bf0f59a62368687f147247\n    actual: https://registry.yarnpkg.com/ms/-/ms-2.1.2.tgz#d09d1f357b443f493382a8eb3ccd183872ae6009\n',
-          package: 'ms@^2.1.1'
+          package: 'ms@^2.1.1',
+          evidence: {
+            resolved:
+              'https://registry.yarnpkg.com/ms/-/ms-2.1.2.tgz#d09d1f357b443f493382a8eb3ccd183872ae6009'
+          },
+          expected: {
+            allowedUrls: [
+              'https://github.com/LN-Zap/bolt11#0492874ea9ced4ab49bf0f59a62368687f147247'
+            ]
+          },
+          category: 'policyViolation'
         }
       ]
     })
@@ -518,13 +537,20 @@ describe('Validator managers:', () => {
       validatorValues: ['https://github.com/LN-Zap/bolt11#0492874ea9ced4ab49bf0f59a62368687f147247']
     })
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       type: 'error',
       errors: [
         {
           message:
             'detected invalid integrity hash type for package: typescript@4.8.3-4b39c20edf186cd85bb485386ba7d48590c3bf0c\n    expected: sha512\n    actual: sha1-1ZNEUixLxGSmWnMKxpUAf9tm3Yg=\n',
-          package: 'typescript@4.8.3-4b39c20edf186cd85bb485386ba7d48590c3bf0c'
+          package: 'typescript@4.8.3-4b39c20edf186cd85bb485386ba7d48590c3bf0c',
+          evidence: {
+            integrity: 'sha1-1ZNEUixLxGSmWnMKxpUAf9tm3Yg='
+          },
+          expected: {
+            integrity: 'sha512'
+          },
+          category: 'policyViolation'
         }
       ]
     })
@@ -537,23 +563,38 @@ describe('Validator managers:', () => {
       validatorValues: []
     })
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       type: 'error',
       errors: [
         {
           message:
             'detected resolved URL for package with a different name: string-width-cjs\n    expected: string-width-cjs\n    actual: string-width\n',
-          package: 'string-width-cjs'
+          package: 'string-width-cjs',
+          evidence: {
+            expectedPackageName: 'string-width-cjs',
+            actualPackageName: 'string-width'
+          },
+          category: 'policyViolation'
         },
         {
           message:
             'detected resolved URL for package with a different name: strip-ansi-cjs\n    expected: strip-ansi-cjs\n    actual: strip-ansi\n',
-          package: 'strip-ansi-cjs'
+          package: 'strip-ansi-cjs',
+          evidence: {
+            expectedPackageName: 'strip-ansi-cjs',
+            actualPackageName: 'strip-ansi'
+          },
+          category: 'policyViolation'
         },
         {
           message:
             'detected resolved URL for package with a different name: wrap-ansi-cjs\n    expected: wrap-ansi-cjs\n    actual: wrap-ansi\n',
-          package: 'wrap-ansi-cjs'
+          package: 'wrap-ansi-cjs',
+          evidence: {
+            expectedPackageName: 'wrap-ansi-cjs',
+            actualPackageName: 'wrap-ansi'
+          },
+          category: 'policyViolation'
         }
       ]
     })

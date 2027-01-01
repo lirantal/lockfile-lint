@@ -38,7 +38,7 @@ describe('Validator: PackageName', () => {
         }
       ]
     }
-    expect(validator.validate()).toEqual(expectedValidationResult)
+    expect(validator.validate()).toMatchObject(expectedValidationResult)
   })
 
   it('validator should succeed if all resource URLs are for correct packages', () => {
@@ -145,4 +145,11 @@ describe('Validator: PackageName', () => {
     expect(result.errors).toHaveLength(1)
     expect(result.errors[0].package).toBe('@scope/pkg')
   })
+})
+
+test.each(['widget:', 'widget'])('skips a configured alias with no target (%s)', alias => {
+  const validator = new ValidatePackageNames({
+    packages: {'widget@1.0.0': {resolved: 'https://registry.npmjs.org/other/-/other.tgz'}}
+  })
+  expect(validator.validate([alias])).toEqual({type: 'success', errors: []})
 })

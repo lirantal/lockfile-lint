@@ -4,6 +4,7 @@
 const debug = require('debug')('lockfile-lint')
 const {globSync} = require('tinyglobby')
 const main = require('../src/main')
+const {renderDiagnostics} = require('../src/diagnostics')
 
 const isSupported =
   process.platform !== 'win32' || process.env.CI || process.env.TERM === 'xterm-256color'
@@ -27,6 +28,15 @@ const RED = '\x1b[31m'
 const GREEN = '\x1b[32m'
 const YELLOW = '\x1b[33m'
 
+const PNPM_IMPLICIT_REGISTRY_WARNING = count =>
+  `pnpm URL checks skipped for ${count} package(s) with implicit registry URLs. Check your registry configuration separately.`
+const SUMMARY_UNSUPPORTED_INTEGRITY_FORMAT =
+  'Error: unsupported lockfile format for --validate-integrity-strict'
+const SUMMARY_GITHUB_VERIFICATION_INCOMPLETE = 'Error: GitHub commit verification incomplete'
+const SUMMARY_SECURITY_ISSUES_DETECTED = 'Error: security issues detected!'
+const SUCCESS_NO_ISSUES = 'No issues detected'
+const SUCCESS_NO_ISSUES_IN_CHECKS_PERFORMED = 'No issues detected in the checks performed'
+
 async function run () {
   let config
 
@@ -49,6 +59,17 @@ async function run () {
     ['allowed-urls', 'validateUrls'],
     ['validate-integrity', 'validateIntegrity'],
     ['validate-integrity-strict', 'validateIntegrity']
+  ])
+
+  const validatorDisplayNames = new Map([
+    ['validate-github-commits', 'GitHub commit verification'],
+    ['allowed-hosts', 'Allowed host policy'],
+    ['validate-https', 'HTTPS source verification'],
+    ['validate-package-names', 'Package name verification'],
+    ['allowed-schemes', 'Allowed scheme policy'],
+    ['allowed-urls', 'Allowed URL policy'],
+    ['validate-integrity', 'Integrity metadata verification'],
+    ['validate-integrity-strict', 'Strict integrity metadata verification']
   ])
 
   let lockfilesList = []
@@ -90,6 +111,8 @@ async function run () {
         const validatorItem = supportedValidators.get(commandArgument)
         validators.push({
           name: validatorItem,
+          commandArgument: `--${commandArgument}`,
+          displayName: validatorDisplayNames.get(commandArgument),
           values: commandValue,
           options: {
             emptyHostname: config['empty-hostname'],
@@ -108,7 +131,8 @@ async function run () {
       result = await main.runValidators({
         path: lockfilePath,
         type: config.type,
-        validators
+        validators,
+        collectFindings: true
       })
     } catch (errorPayload) {
       warn('ABORTING lockfile lint process due to error exceptions')
@@ -124,30 +148,39 @@ async function run () {
       validatorCount,
       validatorFailures,
       validatorSuccesses,
-      unsupportedFormatFailures
+      unsupportedFormatFailures,
+      findings
     } = result
 
     debug(`total validators invoked: ${validatorCount}`)
     debug(`total validator failures: ${validatorFailures}`)
     debug(`total validator successes: ${validatorSuccesses}`)
 
-    if (skippedImplicitRegistries) {
-      warn(
-        `pnpm URL checks skipped for ${skippedImplicitRegistries} package(s) with implicit registry URLs. Check your registry configuration separately.`
+    if (validatorFailures !== 0 && findings && findings.length > 0) {
+      console.error(
+        renderDiagnostics({
+          lockfilePath,
+          findings,
+          format: config.format
+        }).join('\n')
       )
+    }
+
+    if (skippedImplicitRegistries) {
+      warn(PNPM_IMPLICIT_REGISTRY_WARNING(skippedImplicitRegistries))
     }
 
     if (validatorFailures !== 0) {
       if (validatorFailures === unsupportedFormatFailures) {
-        error('Error: unsupported lockfile format for --validate-integrity-strict')
+        error(SUMMARY_UNSUPPORTED_INTEGRITY_FORMAT)
       } else if (validatorFailures === unverifiableFailures + unsupportedFormatFailures) {
-        error('Error: GitHub commit verification incomplete')
+        error(SUMMARY_GITHUB_VERIFICATION_INCOMPLETE)
       } else {
-        error('Error: security issues detected!')
+        error(SUMMARY_SECURITY_ISSUES_DETECTED)
       }
       process.exit(1)
     } else {
-      success(skippedImplicitRegistries ? 'No issues detected in the checks performed' : 'No issues detected')
+      success(skippedImplicitRegistries ? SUCCESS_NO_ISSUES_IN_CHECKS_PERFORMED : SUCCESS_NO_ISSUES)
     }
   }
 

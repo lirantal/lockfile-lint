@@ -17,7 +17,7 @@ describe('strict integrity validation', () => {
   )
 
   test('rejects an absent field and reports the package', () => {
-    expect(validatePackage({})).toEqual({
+    expect(validatePackage({})).toMatchObject({
       type: 'error',
       errors: [{package: 'example@1.0.0', message: expect.stringContaining('missing integrity')}]
     })
@@ -380,7 +380,7 @@ test('identifies Berry format for a scoped package resolution', () => {
   expect(parsed.object['@scope/pkg@npm:^1.0.0'].resolved).toBe('npm:1.0.0')
   expect(
     new ValidateIntegrity({packages: parsed.object, format: parsed.format}).validate(strict)
-  ).toEqual({
+  ).toMatchObject({
     type: 'error',
     errors: [
       {message: expect.stringContaining('does not support Yarn Berry'), unsupportedFormat: true}

@@ -1,0 +1,5 @@
+# yarn lockfile v1
+
+"demo@git+https://fixture-user:fixture-password@github.com/example/demo.git#fixture-branch":
+  version "1.0.0"
+  resolved "git+https://fixture-user:fixture-password@github.com/example/demo.git#fixture-branch"
