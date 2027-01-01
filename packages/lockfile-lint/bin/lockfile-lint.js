@@ -4,6 +4,7 @@
 const debug = require('debug')('lockfile-lint')
 const {globSync} = require('tinyglobby')
 const main = require('../src/main')
+const {renderDiagnostics} = require('../src/diagnostics')
 
 const isSupported =
   process.platform !== 'win32' || process.env.CI || process.env.TERM === 'xterm-256color'
@@ -121,7 +122,8 @@ async function run () {
       result = await main.runValidators({
         path: lockfilePath,
         type: config.type,
-        validators
+        validators,
+        collectFindings: true
       })
     } catch (errorPayload) {
       warn('ABORTING lockfile lint process due to error exceptions')
@@ -137,12 +139,21 @@ async function run () {
       validatorCount,
       validatorFailures,
       validatorSuccesses,
-      unsupportedFormatFailures
+      unsupportedFormatFailures,
+      findings
     } = result
 
     debug(`total validators invoked: ${validatorCount}`)
     debug(`total validator failures: ${validatorFailures}`)
     debug(`total validator successes: ${validatorSuccesses}`)
+
+    if (validatorFailures !== 0 && findings && findings.length > 0) {
+      console.error(renderDiagnostics({
+        lockfilePath,
+        findings,
+        format: config.format
+      }).join('\n'))
+    }
 
     if (skippedImplicitRegistries) {
       warn(
