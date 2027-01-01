@@ -83,9 +83,8 @@ function appendFinding (lines, {finding, validationError}, indentLevel) {
   ]
 
   const hasStructuredSections = renderedSections.some(Boolean)
-  const hasCompleteStructuredSections = renderedSections.every(Boolean)
 
-  if ((!hasCompleteStructuredSections || !hasStructuredSections) && validationError.message) {
+  if (shouldRenderCompatibilityDetails(validationError)) {
     appendSection(lines, 'Details', validationError.message, indentLevel)
   } else if (!hasStructuredSections) {
     appendSection(lines, 'Details', 'No additional diagnostic details were provided.', indentLevel)
@@ -101,9 +100,8 @@ function appendGitHubFinding (lines, {finding, validationError}, indentLevel) {
   ]
 
   const hasStructuredSections = renderedSections.some(Boolean)
-  const hasCompleteStructuredSections = renderedSections.every(Boolean)
 
-  if (((!hasCompleteStructuredSections || !hasStructuredSections) || shouldRenderGitHubDetails(validationError)) && validationError.message) {
+  if (shouldRenderCompatibilityDetails(validationError) || shouldRenderGitHubDetails(validationError)) {
     appendSection(lines, 'Details', validationError.message, indentLevel)
   } else if (!hasStructuredSections) {
     appendSection(lines, 'Details', 'No additional diagnostic details were provided.', indentLevel)
@@ -275,8 +273,23 @@ function githubNextStepsFor (validationError) {
   return 'Update the dependency source so it satisfies the expected GitHub trust and pinning policy.'
 }
 
+function shouldRenderCompatibilityDetails (validationError) {
+  return hasRenderableValue(validationError.message) && (
+    validationError.unsupportedFormat === true ||
+    !hasCompleteStructuredDiagnostic(validationError)
+  )
+}
+
+function hasCompleteStructuredDiagnostic (validationError) {
+  return hasRenderableValue(validationError.evidence) &&
+    hasRenderableValue(validationError.expected) &&
+    hasRenderableValue(validationError.explanation) &&
+    hasRenderableValue(validationError.nextSteps)
+}
+
 function shouldRenderGitHubDetails (validationError) {
-  return (validationError.category === 'lookupFailure' || validationError.code === 'UNVERIFIABLE') &&
+  return hasRenderableValue(validationError.message) &&
+    (validationError.category === 'lookupFailure' || validationError.code === 'UNVERIFIABLE') &&
     validationError.message !== validationError.reason
 }
 
