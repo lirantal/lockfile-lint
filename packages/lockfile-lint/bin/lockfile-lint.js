@@ -28,6 +28,14 @@ const RED = '\x1b[31m'
 const GREEN = '\x1b[32m'
 const YELLOW = '\x1b[33m'
 
+const PNPM_IMPLICIT_REGISTRY_WARNING = count =>
+  `pnpm URL checks skipped for ${count} package(s) with implicit registry URLs. Check your registry configuration separately.`
+const SUMMARY_UNSUPPORTED_INTEGRITY_FORMAT = 'Error: unsupported lockfile format for --validate-integrity-strict'
+const SUMMARY_GITHUB_VERIFICATION_INCOMPLETE = 'Error: GitHub commit verification incomplete'
+const SUMMARY_SECURITY_ISSUES_DETECTED = 'Error: security issues detected!'
+const SUCCESS_NO_ISSUES = 'No issues detected'
+const SUCCESS_NO_ISSUES_IN_CHECKS_PERFORMED = 'No issues detected in the checks performed'
+
 async function run () {
   let config
 
@@ -156,22 +164,20 @@ async function run () {
     }
 
     if (skippedImplicitRegistries) {
-      warn(
-        `pnpm URL checks skipped for ${skippedImplicitRegistries} package(s) with implicit registry URLs. Check your registry configuration separately.`
-      )
+      warn(PNPM_IMPLICIT_REGISTRY_WARNING(skippedImplicitRegistries))
     }
 
     if (validatorFailures !== 0) {
       if (validatorFailures === unsupportedFormatFailures) {
-        error('Error: unsupported lockfile format for --validate-integrity-strict')
+        error(SUMMARY_UNSUPPORTED_INTEGRITY_FORMAT)
       } else if (validatorFailures === unverifiableFailures + unsupportedFormatFailures) {
-        error('Error: GitHub commit verification incomplete')
+        error(SUMMARY_GITHUB_VERIFICATION_INCOMPLETE)
       } else {
-        error('Error: security issues detected!')
+        error(SUMMARY_SECURITY_ISSUES_DETECTED)
       }
       process.exit(1)
     } else {
-      success(skippedImplicitRegistries ? 'No issues detected in the checks performed' : 'No issues detected')
+      success(skippedImplicitRegistries ? SUCCESS_NO_ISSUES_IN_CHECKS_PERFORMED : SUCCESS_NO_ISSUES)
     }
   }
 
