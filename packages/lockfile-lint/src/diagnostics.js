@@ -70,6 +70,11 @@ function appendCheckFindings (lines, checkFindings) {
 }
 
 function appendFinding (lines, {finding, validationError}, indentLevel) {
+  if (isGitHubFinding(finding, validationError)) {
+    appendGitHubFinding(lines, {finding, validationError}, indentLevel)
+    return
+  }
+
   const renderedSections = [
     appendSection(lines, 'Evidence', evidenceFor(validationError), indentLevel),
     appendSection(lines, 'Expected policy', expectedFor(finding, validationError), indentLevel),
@@ -81,6 +86,24 @@ function appendFinding (lines, {finding, validationError}, indentLevel) {
   const hasCompleteStructuredSections = renderedSections.every(Boolean)
 
   if ((!hasCompleteStructuredSections || !hasStructuredSections) && validationError.message) {
+    appendSection(lines, 'Details', validationError.message, indentLevel)
+  } else if (!hasStructuredSections) {
+    appendSection(lines, 'Details', 'No additional diagnostic details were provided.', indentLevel)
+  }
+}
+
+function appendGitHubFinding (lines, {finding, validationError}, indentLevel) {
+  const renderedSections = [
+    appendSection(lines, 'Evidence', githubEvidenceFor(finding, validationError), indentLevel),
+    appendSection(lines, 'Expected policy', githubExpectedPolicyFor(validationError), indentLevel),
+    appendSection(lines, 'Explanation', githubExplanationFor(validationError), indentLevel),
+    appendSection(lines, 'Next steps', githubNextStepsFor(validationError), indentLevel)
+  ]
+
+  const hasStructuredSections = renderedSections.some(Boolean)
+  const hasCompleteStructuredSections = renderedSections.every(Boolean)
+
+  if (((!hasCompleteStructuredSections || !hasStructuredSections) || shouldRenderGitHubDetails(validationError)) && validationError.message) {
     appendSection(lines, 'Details', validationError.message, indentLevel)
   } else if (!hasStructuredSections) {
     appendSection(lines, 'Details', 'No additional diagnostic details were provided.', indentLevel)
@@ -152,6 +175,109 @@ function appendMultilineString (lines, value, indentLevel) {
       lines.push(indent(indentLevel) + valueLine)
     }
   })
+}
+
+function isGitHubFinding (finding, validationError) {
+  return finding.validatorName === 'validateGithubCommits' ||
+    finding.commandArgument === '--validate-github-commits' ||
+    (
+      hasRenderableValue(validationError.repository) &&
+      ['INVALID_PORT', 'UNPINNED', 'UNREACHABLE', 'UNVERIFIABLE'].includes(validationError.code)
+    )
+}
+
+function githubEvidenceFor (finding, validationError) {
+  const evidence = {}
+  const dependency = finding.package || validationError.package || validationError.name
+  const repository = githubRepositoryFor(validationError)
+  const pinnedSha = validationError.pinnedSha || validationError.sha
+
+  if (hasRenderableValue(dependency)) {
+    evidence.dependency = dependency
+  }
+  if (hasRenderableValue(repository)) {
+    evidence.repository = repository
+  }
+  if (hasRenderableValue(pinnedSha)) {
+    evidence.pinnedSha = pinnedSha
+  } else if (validationError.code === 'UNPINNED') {
+    evidence.pinnedSha = '(full SHA required)'
+  }
+  if (hasRenderableValue(validationError.checkedBranch)) {
+    evidence.checkedBranch = validationError.checkedBranch
+  }
+  if (hasRenderableValue(validationError.code)) {
+    evidence.code = validationError.code
+  }
+  if (hasRenderableValue(validationError.category)) {
+    evidence.category = validationError.category
+  }
+  if (hasRenderableValue(validationError.reason)) {
+    evidence.reason = validationError.reason
+  }
+
+  return evidence
+}
+
+function githubRepositoryFor (validationError) {
+  if (hasRenderableValue(validationError.host) && hasRenderableValue(validationError.repository)) {
+    return `${validationError.host}/${validationError.repository}`
+  }
+
+  if (hasRenderableValue(validationError.repository)) {
+    return validationError.repository
+  }
+
+  if (hasRenderableValue(validationError.host)) {
+    return `${validationError.host}/(invalid)`
+  }
+}
+
+function githubExpectedPolicyFor (validationError) {
+  if (validationError.category === 'lookupFailure') {
+    return 'GitHub commit verification must be able to confirm that the pinned SHA exists in the expected repository history for the checked branch.'
+  }
+
+  return 'GitHub dependencies must use the trusted GitHub endpoint, be pinned to a full commit SHA, and resolve to a commit reachable from the checked branch or repository default branch.'
+}
+
+function githubExplanationFor (validationError) {
+  const reason = hasRenderableValue(validationError.reason) ? ` ${validationError.reason}.` : ''
+
+  if (validationError.category === 'lookupFailure' || validationError.code === 'UNVERIFIABLE') {
+    return `GitHub commit verification could not be completed for this dependency; this is an incomplete lookup, not a confirmed trust policy violation.${reason}`
+  }
+
+  if (validationError.code === 'UNREACHABLE') {
+    return `The pinned GitHub commit was checked and is outside the expected branch history, so the dependency does not satisfy the configured trust policy.${reason}`
+  }
+
+  return `The observed GitHub dependency does not satisfy the expected trust or pinning policy.${reason}`
+}
+
+function githubNextStepsFor (validationError) {
+  if (validationError.category === 'lookupFailure' || validationError.code === 'UNVERIFIABLE') {
+    return 'Check GitHub availability, credentials, repository access, and the referenced branch/SHA, then rerun verification.'
+  }
+
+  if (validationError.code === 'UNPINNED') {
+    return 'Update the dependency to reference a full commit SHA from the expected GitHub repository and branch.'
+  }
+
+  if (validationError.code === 'UNREACHABLE') {
+    return 'Use a commit that is reachable from the checked branch or repository default branch, or intentionally update the dependency source.'
+  }
+
+  if (validationError.code === 'INVALID_PORT') {
+    return 'Use the trusted GitHub endpoint without an unexpected port, or intentionally update the dependency source.'
+  }
+
+  return 'Update the dependency source so it satisfies the expected GitHub trust and pinning policy.'
+}
+
+function shouldRenderGitHubDetails (validationError) {
+  return (validationError.category === 'lookupFailure' || validationError.code === 'UNVERIFIABLE') &&
+    validationError.message !== validationError.reason
 }
 
 function evidenceFor (validationError) {
