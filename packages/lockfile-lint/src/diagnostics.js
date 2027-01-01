@@ -3,7 +3,7 @@
 const LOCKFILE_LEVEL_GROUP = 'Lockfile-level checks'
 
 function renderDiagnostics ({lockfilePath, findings = [], format = 'plain'} = {}) {
-  const isPrettyFormat = format === 'pretty'
+  const outputFormat = normalizedFormat(format)
   const lines = []
 
   if (!Array.isArray(findings) || findings.length === 0) {
@@ -13,7 +13,7 @@ function renderDiagnostics ({lockfilePath, findings = [], format = 'plain'} = {}
   const lockfileGroups = groupFindings({lockfilePath, findings})
 
   for (const [groupLockfilePath, packageGroups] of lockfileGroups) {
-    lines.push(lockfileHeading(groupLockfilePath, isPrettyFormat))
+    lines.push(lockfileHeading(groupLockfilePath, outputFormat))
 
     for (const [packageLabel, checkGroups] of packageGroups) {
       lines.push(indent(1) + packageHeading(packageLabel))
@@ -536,14 +536,18 @@ function packageHeading (packageLabel) {
   return `Package: ${packageLabel}`
 }
 
-function lockfileHeading (lockfilePath, isPrettyFormat) {
+function lockfileHeading (lockfilePath, outputFormat) {
   const heading = 'Lockfile diagnostics'
 
-  if (isPrettyFormat) {
+  if (outputFormat === 'pretty') {
     return `${heading}: ${lockfilePath}`
   }
 
   return `${heading}: ${lockfilePath}`
+}
+
+function normalizedFormat (format) {
+  return format === 'pretty' ? 'pretty' : 'plain'
 }
 
 function labelForKey (key) {
