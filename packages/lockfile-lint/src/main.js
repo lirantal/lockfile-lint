@@ -25,8 +25,8 @@ function createFinding ({path, validator, validationError}) {
   return {
     lockfilePath: path,
     validatorName: validator.name,
-    displayName: validator.displayName,
-    commandArgument: validator.commandArgument,
+    displayName: validator.displayName || validator.name,
+    commandArgument: validator.commandArgument || validator.name,
     validatorValues: validator.values,
     validatorOptions: validator.options,
     package: validationError.package || validationError.name,

@@ -51,6 +51,17 @@ async function run () {
     ['validate-integrity-strict', 'validateIntegrity']
   ])
 
+  const validatorDisplayNames = new Map([
+    ['validate-github-commits', 'GitHub commit verification'],
+    ['allowed-hosts', 'Allowed host policy'],
+    ['validate-https', 'HTTPS source verification'],
+    ['validate-package-names', 'Package name verification'],
+    ['allowed-schemes', 'Allowed scheme policy'],
+    ['allowed-urls', 'Allowed URL policy'],
+    ['validate-integrity', 'Integrity metadata verification'],
+    ['validate-integrity-strict', 'Strict integrity metadata verification']
+  ])
+
   let lockfilesList = []
   // there is no path with --help and --version
   if (config.path !== undefined) {
@@ -90,6 +101,8 @@ async function run () {
         const validatorItem = supportedValidators.get(commandArgument)
         validators.push({
           name: validatorItem,
+          commandArgument: `--${commandArgument}`,
+          displayName: validatorDisplayNames.get(commandArgument),
           values: commandValue,
           options: {
             emptyHostname: config['empty-hostname'],
