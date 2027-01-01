@@ -26,11 +26,12 @@ module.exports = class ValidatePackageNames {
         continue
       }
 
-      if (Object.hasOwn(packageNameAliasPairs, this._getPackageNameOnly(packageName))) {
+      const packageNameOnly = this._getPackageNameOnly(packageName)
+      const aliasedPackageName = packageNameAliasPairs.get(packageNameOnly)
+
+      if (aliasedPackageName) {
         debug(
-          `skipping package name validation for aliased package name: ${packageName} resolving to: ${
-            packageNameAliasPairs[packageName]
-          }}`
+          `skipping package name validation for aliased package name: ${packageName} resolving to: ${aliasedPackageName}}`
         )
         continue
       }
@@ -42,17 +43,13 @@ module.exports = class ValidatePackageNames {
         // when the registry is one of the official public registries:
         if (!Object.values(REGISTRY).includes(packageResolvedURL.host)) {
           debug(
-            `skipping package name '${packageName}' validation for non-official registry '${
-              packageResolvedURL.origin
-            }'`
+            `skipping package name '${packageName}' validation for non-official registry '${packageResolvedURL.origin}'`
           )
           continue
         }
 
         const path = packageResolvedURL.pathname
         const packageNameFromResolved = path.split('/-/')[0].slice(1)
-
-        const packageNameOnly = this._getPackageNameOnly(packageName)
 
         // Use the normalized pathname from the parsed URL to prevent path traversal bypasses
         // (e.g. "meow/../evil/..." raw-string-matches "meow/" but normalizes to "/evil/...").
@@ -70,10 +67,11 @@ module.exports = class ValidatePackageNames {
             },
             expected: {
               packageName: packageNameOnly,
-              aliases: packageNameAliasPairs
+              aliases: Object.fromEntries(packageNameAliasPairs)
             },
             explanation: 'Resolved package source appears to point to a different package name.',
-            nextSteps: 'Inspect dependency aliasing or intentionally update the allowed package name aliases.',
+            nextSteps:
+              'Inspect dependency aliasing or intentionally update the allowed package name aliases.',
             category: 'policyViolation'
           })
         }
@@ -100,14 +98,15 @@ module.exports = class ValidatePackageNames {
   }
 
   _getPackageNameAliasPairs (packageNameAliases) {
+    const packageNameAliasPairs = new Map()
+
     if (!packageNameAliases || !Array.isArray(packageNameAliases)) {
-      return {}
+      return packageNameAliasPairs
     }
 
-    const packageNameAliasPairs = {}
     for (const packageNameAlias of packageNameAliases) {
       const [packageName, aliasedPackageName] = packageNameAlias.split(':')
-      packageNameAliasPairs[packageName] = aliasedPackageName
+      packageNameAliasPairs.set(packageName, aliasedPackageName)
     }
 
     return packageNameAliasPairs

@@ -77,8 +77,18 @@ function appendFinding (lines, {finding, validationError}, indentLevel) {
 
   const renderedSections = [
     appendSection(lines, 'Evidence', standardEvidenceFor(finding, validationError), indentLevel),
-    appendSection(lines, 'Expected policy', standardExpectedPolicyFor(finding, validationError), indentLevel),
-    appendSection(lines, 'Explanation', standardExplanationFor(finding, validationError), indentLevel),
+    appendSection(
+      lines,
+      'Expected policy',
+      standardExpectedPolicyFor(finding, validationError),
+      indentLevel
+    ),
+    appendSection(
+      lines,
+      'Explanation',
+      standardExplanationFor(finding, validationError),
+      indentLevel
+    ),
     appendSection(lines, 'Next steps', standardNextStepsFor(finding, validationError), indentLevel)
   ]
 
@@ -101,7 +111,10 @@ function appendGitHubFinding (lines, {finding, validationError}, indentLevel) {
 
   const hasStructuredSections = renderedSections.some(Boolean)
 
-  if (shouldRenderCompatibilityDetails(validationError) || shouldRenderGitHubDetails(validationError)) {
+  if (
+    shouldRenderCompatibilityDetails(validationError) ||
+    shouldRenderGitHubDetails(validationError)
+  ) {
     appendSection(lines, 'Details', validationError.message, indentLevel)
   } else if (!hasStructuredSections) {
     appendSection(lines, 'Details', 'No additional diagnostic details were provided.', indentLevel)
@@ -144,9 +157,7 @@ function appendArrayValue (lines, values, indentLevel) {
 }
 
 function appendObjectValue (lines, value, indentLevel) {
-  Object.keys(value).forEach(key => {
-    const entryValue = value[key]
-
+  Object.entries(value).forEach(([key, entryValue]) => {
     if (!hasRenderableValue(entryValue)) {
       return
     }
@@ -176,12 +187,12 @@ function appendMultilineString (lines, value, indentLevel) {
 }
 
 function isGitHubFinding (finding, validationError) {
-  return finding.validatorName === 'validateGithubCommits' ||
+  return (
+    finding.validatorName === 'validateGithubCommits' ||
     finding.commandArgument === '--validate-github-commits' ||
-    (
-      hasRenderableValue(validationError.repository) &&
-      ['INVALID_PORT', 'UNPINNED', 'UNREACHABLE', 'UNVERIFIABLE'].includes(validationError.code)
-    )
+    (hasRenderableValue(validationError.repository) &&
+      ['INVALID_PORT', 'UNPINNED', 'UNREACHABLE', 'UNVERIFIABLE'].includes(validationError.code))
+  )
 }
 
 function githubEvidenceFor (finding, validationError) {
@@ -274,23 +285,28 @@ function githubNextStepsFor (validationError) {
 }
 
 function shouldRenderCompatibilityDetails (validationError) {
-  return hasRenderableValue(validationError.message) && (
-    validationError.unsupportedFormat === true ||
-    !hasCompleteStructuredDiagnostic(validationError)
+  return (
+    hasRenderableValue(validationError.message) &&
+    (validationError.unsupportedFormat === true ||
+      !hasCompleteStructuredDiagnostic(validationError))
   )
 }
 
 function hasCompleteStructuredDiagnostic (validationError) {
-  return hasRenderableValue(validationError.evidence) &&
+  return (
+    hasRenderableValue(validationError.evidence) &&
     hasRenderableValue(validationError.expected) &&
     hasRenderableValue(validationError.explanation) &&
     hasRenderableValue(validationError.nextSteps)
+  )
 }
 
 function shouldRenderGitHubDetails (validationError) {
-  return hasRenderableValue(validationError.message) &&
+  return (
+    hasRenderableValue(validationError.message) &&
     (validationError.category === 'lookupFailure' || validationError.code === 'UNVERIFIABLE') &&
     validationError.message !== validationError.reason
+  )
 }
 
 function standardEvidenceFor (finding, validationError) {
@@ -334,9 +350,11 @@ function standardExpectedPolicyFor (finding, validationError) {
   }
 
   if (isHttpsFinding(finding)) {
-    return validationError.expected || {
-      protocol: 'https:'
-    }
+    return (
+      validationError.expected || {
+        protocol: 'https:'
+      }
+    )
   }
 
   if (isUrlFinding(finding)) {
@@ -439,17 +457,24 @@ function hostExpectedPolicyFor (finding, validationError) {
 }
 
 function packageNameExpectedPolicyFor (validationError) {
-  const expected = Object.assign({
-    policy: 'Lockfile entry should match the resolved package name, accounting for configured aliases.'
-  }, validationError.expected)
+  const expected = Object.assign(
+    {
+      policy:
+        'Lockfile entry should match the resolved package name, accounting for configured aliases.'
+    },
+    validationError.expected
+  )
 
   return expected
 }
 
 function integrityExpectedPolicyFor (validationError) {
-  const expected = Object.assign({
-    policy: 'Package entries should include required integrity metadata.'
-  }, validationError.expected)
+  const expected = Object.assign(
+    {
+      policy: 'Package entries should include required integrity metadata.'
+    },
+    validationError.expected
+  )
 
   return expected
 }
@@ -467,18 +492,25 @@ function isUrlFinding (finding) {
 }
 
 function isSchemeFinding (finding) {
-  return finding.validatorName === 'validateSchemes' || finding.commandArgument === '--allowed-schemes'
+  return (
+    finding.validatorName === 'validateSchemes' || finding.commandArgument === '--allowed-schemes'
+  )
 }
 
 function isPackageNameFinding (finding) {
-  return finding.validatorName === 'ValidatePackageNames' || finding.commandArgument === '--validate-package-names'
+  return (
+    finding.validatorName === 'ValidatePackageNames' ||
+    finding.commandArgument === '--validate-package-names'
+  )
 }
 
 function isIntegrityFinding (finding) {
-  return finding.validatorName === 'validateIntegrity' ||
+  return (
+    finding.validatorName === 'validateIntegrity' ||
     finding.commandArgument === '--validate-integrity' ||
     finding.commandArgument === '--validate-integrity-strict' ||
     validationErrorFor(finding).unsupportedFormat === true
+  )
 }
 
 function evidenceFor (validationError) {
@@ -497,8 +529,10 @@ function evidenceFor (validationError) {
     'code',
     'category'
   ].forEach(key => {
+    // eslint-disable-next-line security/detect-object-injection -- fixed allowlist of diagnostic keys
     const value = validationError[key]
     if (hasRenderableValue(value)) {
+      // eslint-disable-next-line security/detect-object-injection -- fixed allowlist of diagnostic keys
       evidence[key] = value
     }
   })
@@ -531,7 +565,12 @@ function packageLabelFor (finding, validationError) {
 }
 
 function checkLabelFor (finding, validationError) {
-  const displayName = finding.displayName || finding.validatorName || validationError.validatorName || validationError.code || 'Check'
+  const displayName =
+    finding.displayName ||
+    finding.validatorName ||
+    validationError.validatorName ||
+    validationError.code ||
+    'Check'
   const commandArgument = finding.commandArgument
 
   if (commandArgument && commandArgument !== displayName) {
@@ -584,7 +623,7 @@ function hasRenderableValue (value) {
   }
 
   if (typeof value === 'object') {
-    return Object.keys(value).some(key => hasRenderableValue(value[key]))
+    return Object.values(value).some(hasRenderableValue)
   }
 
   return true

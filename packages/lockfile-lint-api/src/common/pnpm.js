@@ -64,7 +64,15 @@ function normalize (id, entry) {
     metadata.resolved = sourceUrl(`file:${path}`, ['file:'])
     kind = 'directory'
   } else if (type === 'git' && typeof commit === 'string' && /^[a-f0-9]{40}$/i.test(commit)) {
-    const remote = sourceUrl(repo, ['file:', 'git:', 'ssh:', 'https:', 'http:', 'git+https:', 'git+ssh:'])
+    const remote = sourceUrl(repo, [
+      'file:',
+      'git:',
+      'ssh:',
+      'https:',
+      'http:',
+      'git+https:',
+      'git+ssh:'
+    ])
     if (remote.includes('#')) throw new Error(`Conflicting Git reference for ${id}`)
     metadata.resolved = `${remote}#${commit}`
     kind = 'git'

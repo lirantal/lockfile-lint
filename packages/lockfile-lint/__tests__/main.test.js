@@ -105,13 +105,21 @@ describe('Main CLI logic', () => {
     })
 
     test('collection mode preserves failure classifications and skips unknown validators', async () => {
-      const lockfilePath = path.join(__dirname, '../../lockfile-lint-api/__tests__/__fixtures__/yarnberry.lock')
+      const lockfilePath = path.join(
+        __dirname,
+        '../../lockfile-lint-api/__tests__/__fixtures__/yarnberry.lock'
+      )
       const result = await main.runValidators({
         path: lockfilePath,
         type: 'yarn',
         validators: [
           {name: `unknown-validator-function-${Math.random().toString(36)}`},
-          {name: 'validateIntegrity', displayName: 'Strict integrity metadata verification', commandArgument: '--validate-integrity-strict', options: {integrityStrict: true}}
+          {
+            name: 'validateIntegrity',
+            displayName: 'Strict integrity metadata verification',
+            commandArgument: '--validate-integrity-strict',
+            options: {integrityStrict: true}
+          }
         ],
         collectFindings: true
       })
@@ -158,7 +166,9 @@ describe('Main CLI logic', () => {
     })
 
     test('should handle exceptions when validators arent provided for runValidators method', async () => {
-      await expect(main.runValidators()).rejects.toThrow('provided object must have a validators array list')
+      await expect(main.runValidators()).rejects.toThrow(
+        'provided object must have a validators array list'
+      )
     })
 
     test('should handle unknown validator function name gracefully', async () => {

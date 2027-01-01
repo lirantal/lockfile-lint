@@ -16,9 +16,10 @@ describe('ParseLockfile', () => {
       version: '1.0.0',
       resolved: 'https://registry.npmjs.org/example/-/example-1.0.0.tgz'
     }
-    const content = version === 1
-      ? {lockfileVersion: version, dependencies: {example: metadata}}
-      : {lockfileVersion: version, packages: {'node_modules/example': metadata}}
+    const content =
+      version === 1
+        ? {lockfileVersion: version, dependencies: {example: metadata}}
+        : {lockfileVersion: version, packages: {'node_modules/example': metadata}}
     const parser = new ParseLockfile({
       lockfilePath: '/project/npm-shrinkwrap.json',
       lockfileText: JSON.stringify(content)

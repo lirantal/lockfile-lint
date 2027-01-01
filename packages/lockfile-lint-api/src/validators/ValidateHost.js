@@ -55,9 +55,7 @@ module.exports = class ValidateHost {
             this.debug('detected empty hostname but allowing because emptyHostname is not false')
           } else {
             validationResult.errors.push({
-              message: `detected invalid host(s) for package: ${packageName}\n    expected: ${allowedHosts}\n    actual: ${
-                packageResolvedURL.host
-              }\n`,
+              message: `detected invalid host(s) for package: ${packageName}\n    expected: ${allowedHosts}\n    actual: ${packageResolvedURL.host}\n`,
               package: packageName,
               evidence: {
                 resolved: packageMetadata.resolved,
@@ -67,7 +65,8 @@ module.exports = class ValidateHost {
                 allowedHosts
               },
               explanation: 'Resolved package host is outside the configured allowed host policy.',
-              nextSteps: 'Use a package source from an allowed host or intentionally update the allowed host policy.',
+              nextSteps:
+                'Use a package source from an allowed host or intentionally update the allowed host policy.',
               category: 'policyViolation'
             })
           }

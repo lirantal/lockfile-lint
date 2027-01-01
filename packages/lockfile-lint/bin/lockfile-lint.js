@@ -30,7 +30,8 @@ const YELLOW = '\x1b[33m'
 
 const PNPM_IMPLICIT_REGISTRY_WARNING = count =>
   `pnpm URL checks skipped for ${count} package(s) with implicit registry URLs. Check your registry configuration separately.`
-const SUMMARY_UNSUPPORTED_INTEGRITY_FORMAT = 'Error: unsupported lockfile format for --validate-integrity-strict'
+const SUMMARY_UNSUPPORTED_INTEGRITY_FORMAT =
+  'Error: unsupported lockfile format for --validate-integrity-strict'
 const SUMMARY_GITHUB_VERIFICATION_INCOMPLETE = 'Error: GitHub commit verification incomplete'
 const SUMMARY_SECURITY_ISSUES_DETECTED = 'Error: security issues detected!'
 const SUCCESS_NO_ISSUES = 'No issues detected'
@@ -156,11 +157,13 @@ async function run () {
     debug(`total validator successes: ${validatorSuccesses}`)
 
     if (validatorFailures !== 0 && findings && findings.length > 0) {
-      console.error(renderDiagnostics({
-        lockfilePath,
-        findings,
-        format: config.format
-      }).join('\n'))
+      console.error(
+        renderDiagnostics({
+          lockfilePath,
+          findings,
+          format: config.format
+        }).join('\n')
+      )
     }
 
     if (skippedImplicitRegistries) {

@@ -14,12 +14,17 @@ const source = {host: 'github.com', repository: 'org/repo', sha: pin}
 const dep = {name: 'tool', value: 'github:org/repo#' + pin}
 
 function expectStructuredGitHubDiagnostic (error, expected) {
-  expect(error).toMatchObject(Object.assign({
-    package: error.name,
-    host: 'github.com',
-    repository: 'org/repo',
-    category: 'policyViolation'
-  }, expected))
+  expect(error).toMatchObject(
+    Object.assign(
+      {
+        package: error.name,
+        host: 'github.com',
+        repository: 'org/repo',
+        category: 'policyViolation'
+      },
+      expected
+    )
+  )
   expect(error.message).toContain('Package: ' + error.name)
   expect(error.message).toContain('Repository: github.com/org/repo')
 }

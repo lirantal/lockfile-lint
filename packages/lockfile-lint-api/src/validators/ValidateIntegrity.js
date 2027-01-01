@@ -37,8 +37,10 @@ module.exports = class ValidateIntegrity {
             expected: {
               supportedFormats: ['npm', 'yarn']
             },
-            explanation: 'Strict integrity validation requires integrity metadata, but Yarn Berry lockfiles use checksum metadata instead.',
-            nextSteps: 'Use non-strict integrity validation for Yarn Berry lockfiles or validate integrity with tooling that supports Yarn Berry checksums.',
+            explanation:
+              'Strict integrity validation requires integrity metadata, but Yarn Berry lockfiles use checksum metadata instead.',
+            nextSteps:
+              'Use non-strict integrity validation for Yarn Berry lockfiles or validate integrity with tooling that supports Yarn Berry checksums.',
             category: 'unsupportedFormat'
           }
         ]
@@ -77,8 +79,10 @@ module.exports = class ValidateIntegrity {
             expected: {
               integrity: 'a complete sha512 integrity hash'
             },
-            explanation: 'Package integrity metadata is missing or does not satisfy the strict integrity policy.',
-            nextSteps: 'Regenerate or update the lockfile with complete sha512 integrity metadata for this package.',
+            explanation:
+              'Package integrity metadata is missing or does not satisfy the strict integrity policy.',
+            nextSteps:
+              'Regenerate or update the lockfile with complete sha512 integrity metadata for this package.',
             category: 'policyViolation'
           })
         }
@@ -105,7 +109,8 @@ module.exports = class ValidateIntegrity {
               integrity: 'sha512'
             },
             explanation: 'Package integrity metadata does not include a sha512 hash.',
-            nextSteps: 'Regenerate or update the lockfile with sha512 integrity metadata for this package.',
+            nextSteps:
+              'Regenerate or update the lockfile with sha512 integrity metadata for this package.',
             category: 'policyViolation'
           })
         }

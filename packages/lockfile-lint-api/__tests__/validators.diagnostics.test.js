@@ -21,7 +21,8 @@ describe('Validator structured diagnostics', () => {
 
     expect(result.type).toBe('error')
     expect(result.errors[0]).toMatchObject({
-      message: 'detected invalid host(s) for package: @babel/code-frame\n    expected: registry.npmjs.org\n    actual: registry.yarnpkg.com\n',
+      message:
+        'detected invalid host(s) for package: @babel/code-frame\n    expected: registry.npmjs.org\n    actual: registry.yarnpkg.com\n',
       package: '@babel/code-frame',
       evidence: {
         resolved: 'https://registry.yarnpkg.com/@babel/code-frame/-/code-frame-7.0.0.tgz',
@@ -31,7 +32,8 @@ describe('Validator structured diagnostics', () => {
         allowedHosts: ['registry.npmjs.org']
       },
       explanation: 'Resolved package host is outside the configured allowed host policy.',
-      nextSteps: 'Use a package source from an allowed host or intentionally update the allowed host policy.',
+      nextSteps:
+        'Use a package source from an allowed host or intentionally update the allowed host policy.',
       category: 'policyViolation'
     })
   })
@@ -49,7 +51,8 @@ describe('Validator structured diagnostics', () => {
 
     expect(result.type).toBe('error')
     expect(result.errors[0]).toMatchObject({
-      message: 'detected invalid protocol for package: meow\n    expected: https:\n    actual: http:\n',
+      message:
+        'detected invalid protocol for package: meow\n    expected: https:\n    actual: http:\n',
       package: 'meow',
       evidence: {
         resolved: 'http://registry.npmjs.org/meow/-/meow-4.0.1.tgz',
@@ -77,7 +80,8 @@ describe('Validator structured diagnostics', () => {
 
     expect(result.type).toBe('error')
     expect(result.errors[0]).toMatchObject({
-      message: 'detected invalid url(s) for package: bolt11\n    expected: https://registry.npmjs.org\n    actual: https://github.com/LN-Zap/bolt11#0492874ea9ced4ab49bf0f59a62368687f147247\n',
+      message:
+        'detected invalid url(s) for package: bolt11\n    expected: https://registry.npmjs.org\n    actual: https://github.com/LN-Zap/bolt11#0492874ea9ced4ab49bf0f59a62368687f147247\n',
       package: 'bolt11',
       evidence: {
         resolved: 'https://github.com/LN-Zap/bolt11#0492874ea9ced4ab49bf0f59a62368687f147247'
@@ -86,7 +90,8 @@ describe('Validator structured diagnostics', () => {
         allowedUrls: ['https://registry.npmjs.org']
       },
       explanation: 'Resolved package URL is outside the configured allowed URL policy.',
-      nextSteps: 'Use a package source from an allowed URL or intentionally update the allowed URL policy.',
+      nextSteps:
+        'Use a package source from an allowed URL or intentionally update the allowed URL policy.',
       category: 'policyViolation'
     })
   })
@@ -104,7 +109,8 @@ describe('Validator structured diagnostics', () => {
 
     expect(result.type).toBe('error')
     expect(result.errors[0]).toMatchObject({
-      message: 'detected invalid scheme(s) for package: package1\n    expected: https:\n    actual: git+ssh:\n',
+      message:
+        'detected invalid scheme(s) for package: package1\n    expected: https:\n    actual: git+ssh:\n',
       package: 'package1',
       evidence: {
         resolved: 'git+ssh://git@github.com/example/package1.git',
@@ -113,8 +119,10 @@ describe('Validator structured diagnostics', () => {
       expected: {
         allowedSchemes: ['https:']
       },
-      explanation: 'Resolved package source uses a scheme outside the configured allowed scheme policy.',
-      nextSteps: 'Use a package source with an allowed scheme or intentionally update the allowed scheme policy.',
+      explanation:
+        'Resolved package source uses a scheme outside the configured allowed scheme policy.',
+      nextSteps:
+        'Use a package source with an allowed scheme or intentionally update the allowed scheme policy.',
       category: 'policyViolation'
     })
   })
@@ -132,7 +140,8 @@ describe('Validator structured diagnostics', () => {
 
     expect(result.type).toBe('error')
     expect(result.errors[0]).toMatchObject({
-      message: 'detected resolved URL for package with a different name: string-width-cjs\n    expected: string-width-cjs\n    actual: string-width\n',
+      message:
+        'detected resolved URL for package with a different name: string-width-cjs\n    expected: string-width-cjs\n    actual: string-width\n',
       package: 'string-width-cjs',
       evidence: {
         resolved: 'https://registry.npmjs.org/string-width/-/string-width-4.2.3.tgz',
@@ -144,7 +153,8 @@ describe('Validator structured diagnostics', () => {
         aliases: {}
       },
       explanation: 'Resolved package source appears to point to a different package name.',
-      nextSteps: 'Inspect dependency aliasing or intentionally update the allowed package name aliases.',
+      nextSteps:
+        'Inspect dependency aliasing or intentionally update the allowed package name aliases.',
       category: 'policyViolation'
     })
   })
@@ -160,7 +170,8 @@ describe('Validator structured diagnostics', () => {
 
     expect(invalid.type).toBe('error')
     expect(invalid.errors[0]).toMatchObject({
-      message: 'detected invalid integrity hash type for package: typescript@4.8.3\n    expected: sha512\n    actual: sha1-1ZNEUixLxGSmWnMKxpUAf9tm3Yg=\n',
+      message:
+        'detected invalid integrity hash type for package: typescript@4.8.3\n    expected: sha512\n    actual: sha1-1ZNEUixLxGSmWnMKxpUAf9tm3Yg=\n',
       package: 'typescript@4.8.3',
       evidence: {
         integrity: 'sha1-1ZNEUixLxGSmWnMKxpUAf9tm3Yg='
@@ -169,7 +180,8 @@ describe('Validator structured diagnostics', () => {
         integrity: 'sha512'
       },
       explanation: 'Package integrity metadata does not include a sha512 hash.',
-      nextSteps: 'Regenerate or update the lockfile with sha512 integrity metadata for this package.',
+      nextSteps:
+        'Regenerate or update the lockfile with sha512 integrity metadata for this package.',
       category: 'policyViolation'
     })
 
@@ -179,7 +191,8 @@ describe('Validator structured diagnostics', () => {
 
     expect(unsupported.type).toBe('error')
     expect(unsupported.errors[0]).toMatchObject({
-      message: '--validate-integrity-strict does not support Yarn Berry lockfiles (which use "checksum" instead of "integrity").',
+      message:
+        '--validate-integrity-strict does not support Yarn Berry lockfiles (which use "checksum" instead of "integrity").',
       unsupportedFormat: true,
       evidence: {
         format: 'yarn-berry'
@@ -187,8 +200,10 @@ describe('Validator structured diagnostics', () => {
       expected: {
         supportedFormats: ['npm', 'yarn']
       },
-      explanation: 'Strict integrity validation requires integrity metadata, but Yarn Berry lockfiles use checksum metadata instead.',
-      nextSteps: 'Use non-strict integrity validation for Yarn Berry lockfiles or validate integrity with tooling that supports Yarn Berry checksums.',
+      explanation:
+        'Strict integrity validation requires integrity metadata, but Yarn Berry lockfiles use checksum metadata instead.',
+      nextSteps:
+        'Use non-strict integrity validation for Yarn Berry lockfiles or validate integrity with tooling that supports Yarn Berry checksums.',
       category: 'unsupportedFormat'
     })
   })

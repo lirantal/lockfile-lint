@@ -32,9 +32,7 @@ module.exports = class ValidateProtocol {
 
         if (packageResolvedURL.protocol && !schemes.includes(packageResolvedURL.protocol)) {
           validationResult.errors.push({
-            message: `detected invalid scheme(s) for package: ${packageName}\n    expected: ${schemes}\n    actual: ${
-              packageResolvedURL.protocol
-            }\n`,
+            message: `detected invalid scheme(s) for package: ${packageName}\n    expected: ${schemes}\n    actual: ${packageResolvedURL.protocol}\n`,
             package: packageName,
             evidence: {
               resolved: packageMetadata.resolved,
@@ -43,8 +41,10 @@ module.exports = class ValidateProtocol {
             expected: {
               allowedSchemes: schemes
             },
-            explanation: 'Resolved package source uses a scheme outside the configured allowed scheme policy.',
-            nextSteps: 'Use a package source with an allowed scheme or intentionally update the allowed scheme policy.',
+            explanation:
+              'Resolved package source uses a scheme outside the configured allowed scheme policy.',
+            nextSteps:
+              'Use a package source with an allowed scheme or intentionally update the allowed scheme policy.',
             category: 'policyViolation'
           })
         }

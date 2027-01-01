@@ -191,7 +191,9 @@ class ParseLockfile {
       throw new ParsingError(PARSE_YARNLOCKFILE_FAILED, this.options.lockfilePath, error)
     }
     if (includeSources) {
-      parsedFile.sources = collectSources(parsedFile.object, {berry: parsedFile.format === 'yarn-berry'})
+      parsedFile.sources = collectSources(parsedFile.object, {
+        berry: parsedFile.format === 'yarn-berry'
+      })
     }
     return parsedFile
   }
@@ -202,12 +204,18 @@ class ParseLockfile {
       if (includeSources) {
         // Only the normalized resolution describes the pnpm download source.
         parsed.sources = Object.entries(parsed.object).map(([name, metadata]) =>
-          metadata.implicitRegistry ? {name, implicitRegistry: true} : {name, value: metadata.resolved}
+          metadata.implicitRegistry
+            ? {name, implicitRegistry: true}
+            : {name, value: metadata.resolved}
         )
       }
       return parsed
     } catch (error) {
-      throw new ParsingError(ERROR_MESSAGES.PARSE_PNPMLOCKFILE_FAILED, this.options.lockfilePath, error)
+      throw new ParsingError(
+        ERROR_MESSAGES.PARSE_PNPMLOCKFILE_FAILED,
+        this.options.lockfilePath,
+        error
+      )
     }
   }
 
@@ -234,7 +242,9 @@ class ParseLockfile {
       }
 
       if (includeSources) {
-        sources = collectSources(npmDepsTree || {}, {npmTable: npmDepsTree === packageJsonParsed.packages})
+        sources = collectSources(npmDepsTree || {}, {
+          npmTable: npmDepsTree === packageJsonParsed.packages
+        })
       }
       flattenedDepTree = npmDepsTree
         ? this._flattenNpmDepsTree(npmDepsTree, {}, npmDepsTree === packageJsonParsed.packages)

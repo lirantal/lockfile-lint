@@ -35,7 +35,8 @@ describe('Validator: Host', () => {
       type: 'error',
       errors: [
         {
-          message: 'detected invalid host(s) for package: @babel/code-frame\n    expected: registry.npmjs.org\n    actual: registry.yarnpkg.com\n',
+          message:
+            'detected invalid host(s) for package: @babel/code-frame\n    expected: registry.npmjs.org\n    actual: registry.yarnpkg.com\n',
           package: '@babel/code-frame'
         }
       ]
@@ -159,7 +160,8 @@ describe('Validator: Host', () => {
       type: 'error',
       errors: [
         {
-          message: 'detected invalid host(s) for package: @babel/code-frame\n    expected: registry.npmjs.org,github.com\n    actual: registry.yarnpkg.com\n',
+          message:
+            'detected invalid host(s) for package: @babel/code-frame\n    expected: registry.npmjs.org,github.com\n    actual: registry.yarnpkg.com\n',
           package: '@babel/code-frame'
         }
       ]
@@ -200,7 +202,8 @@ describe('Validator: Host', () => {
       type: 'error',
       errors: [
         {
-          message: 'detected invalid host(s) for package: @babel/code-frame\n    expected: registry.npmjs.org\n    actual: \n',
+          message:
+            'detected invalid host(s) for package: @babel/code-frame\n    expected: registry.npmjs.org\n    actual: \n',
           package: '@babel/code-frame'
         }
       ]
